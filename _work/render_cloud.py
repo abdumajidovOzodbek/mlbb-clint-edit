@@ -20,12 +20,12 @@ S=[
  hit('unstop',10,2,1,540.58,.7,(1040,410),(1370,360),(1330,370),'U','UNSTOPPABLE',5),
  dict(clip='triple2',start=12,n=6,kb=4,keys=[(0,679.7),(1.2,680.30),(3.55,681.06),(4,681.20),(4.24,681.43),(4.85,681.64),(6,682.45)],p0=(985,430),p1=(1430,340),p2=(1200,390),tr='D',text=None,num=6,big=True,brk=True),
  hit('triple2',18,3,2,689.25,1.25,(960,430),(740,350),(860,400),'spin','DOUBLE KILL',7),
- hit('triple2',21,3,1,692.43,.8,(930,420),(620,350),(950,420),'L','TRIPLE KILL',8,True),
+ hit('triple2',21,3,1,692.43,.8,(930,420),(530,350) if V else (620,350),(640,380) if V else (950,420),'L','TRIPLE KILL',8,True),
  hit('mega',24,4,2,712.22,1.7,(1130,430),(900,400),(950,410),'zoom','MEGA KILL',9),
  hit('k10',28,2,1,798.70,.8,(960,440),(960,360),(960,390),'U','UNSTOPPABLE',10),
  hit('monster',30,3,2,839.15,.95,(950,430),(950,350),(960,400),'R','MONSTER KILL',11),
  hit('godlike',33,4,3,853.50,2.0,(1040,420),(1450,340),(1380,360),'spin','GODLIKE',12,True),
- hit('legend',37,4,3,873.85,1.9,(1020,410),(1420,350),(1330,370),'L','LEGENDARY',13,True),
+ hit('legend',37,4,3,873.85,1.9,(1020,410),(1450,350) if V else (1420,350),(1440,365) if V else (1330,370),'L','LEGENDARY',13,True),
  plain('legend',41,1,875.95,876.75,(930,410),'zoom',text='WIPED OUT',kb=0),
  hit('legend2',42,3,2,892.05,1.1,(945,440),(905,350),(935,390),'D','LEGENDARY',14,True),
  plain('base',45,1,906.2,907.76,(930,400),'zoom',1.05,1.35),
@@ -141,15 +141,19 @@ def homo(c,ex=1.):
     return np.array([[f,0,W/2+dx],[0,f,H/2+dy],[0,0,1]])@M@np.array([[sc,0,-cx*sc],[0,sc,-cy*sc],[0,0,1]])
 PT=np.float64([[W*.1,H*.1,1],[W*.9,H*.1,1],[W*.1,H*.9,1],[W*.9,H*.9,1],[W/2,H/2,1]]).T
 def shoot(src,s,u):
-    sh=.85/FPS/B; ua=max(0,u-sh/2); ub=min(s['n']-1e-4,u+sh/2); H0,H1=homo(cam(s,ua)),homo(cam(s,ub))
+    sh=.85/FPS/B; ua=max(0,u-sh/2); ub=min(s['n']-1e-4,u+sh/2); kb=s['kb']
+    if kb is not None and u>=kb-1e-6: ua=max(ua,min(kb+1e-6,ub-1e-6))      # never blur across the hit itself (double image)
+    elif kb is not None: ub=min(ub,max(kb-1e-6,ua+1e-6))
+    H0,H1=homo(cam(s,ua)),homo(cam(s,ub))
     q=np.linalg.inv(H0)@PT; q=H1@q; q=q[:2]/q[2]; d=float(np.abs(q-PT[:2]).max())
-    N=int(np.clip(np.ceil(d/((13 if d<160*U else 20)*U)),1,44)); acc=None
+    N=int(np.clip(np.ceil(d/((13 if d<160*U else 20)*U)),1,44)); n0=N; acc=None
     if N==1: return cv2.warpPerspective(src,homo(cam(s,u)),(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT_101),1
-    lo=1 if N<4 else 2 if N<12 else 4; w,h=W//lo,H//lo; D=np.diag([1/lo,1/lo,1])      # heavy blur needs no full-res samples
+    lo=1 if N<4 else 2 if N<12 else 4; w,h=W//lo,H//lo; D=np.diag([1/lo,1/lo,1]); N=min(int(np.ceil(d/((5 if lo==1 else 6)*U))),160)      # heavy blur needs no full-res samples
     for j in range(N):
         f=cv2.warpPerspective(src,D@homo(cam(s,ua+(ub-ua)*(j+.5)/N)),(w,h),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT_101)
-        acc=f if acc is None else cv2.addWeighted(acc,j/(j+1),f,1/(j+1),0)
-    return (cv2.resize(acc,(W,H),interpolation=cv2.INTER_CUBIC) if lo>1 else acc),N
+        acc=np.zeros((h,w,3),np.float32) if acc is None else acc; cv2.accumulate(f,acc)
+    acc=cv2.convertScaleAbs(acc,alpha=1/N)
+    return (cv2.resize(acc,(W,H),interpolation=cv2.INTER_CUBIC) if lo>1 else acc),n0
 # ---------- text ----------
 def label(t,size,track,wt):                      # text is pre-drawn (text/*.png) because the font is Windows-only
     im=cv2.imread(f"text/{t.replace(' ','_').replace('/','-')}_{size}.png",cv2.IMREAD_UNCHANGED); assert im is not None,(t,size)
@@ -176,16 +180,16 @@ def frame(fi):
     if N<=2: out=cv2.addWeighted(out,1.55,cv2.GaussianBlur(out,(0,0),1.9),-.55,0)
     e=float(np.exp(-k/.10)) if k>=0 else 0.
     if e>.06:
-        out=rays(out,(.36 if big else .22)*e)
+        out=rays(out,(.22 if big else .13)*e)
         c=(.016 if big else .010)*e                                              # radial chromatic aberration
         ch=list(cv2.split(out))
         for j,q in((2,1+c),(0,1-c)): ch[j]=cv2.warpAffine(ch[j],np.float32([[q,0,W/2*(1-q)],[0,q,H/2*(1-q)]]),(W,H),borderMode=cv2.BORDER_REFLECT_101)
         out=cv2.merge(ch)
-        out=cv2.convertScaleAbs(out,alpha=1+(.22 if big else .13)*e)
+        out=cv2.convertScaleAbs(out,alpha=1+(.08 if big else .04)*e)
     out=cv2.multiply(out,VG,scale=1/255)
     if brk: out=cv2.convertScaleAbs(out,alpha=.72+.18*sine(u/kb))
     if big and 0<=k<2/FPS-1e-6 and s['clip']!='base':                            # 2-frame impact frame
-        g=cv2.cvtColor(out,cv2.COLOR_BGR2GRAY); g=cv2.convertScaleAbs(cv2.subtract(g,75),alpha=1.75); out=cv2.merge([cv2.convertScaleAbs(g,alpha=.92),g,g])
+        g=cv2.cvtColor(out,cv2.COLOR_BGR2GRAY); g=cv2.convertScaleAbs(cv2.subtract(g,70),alpha=1.35); out=cv2.merge([cv2.convertScaleAbs(g,alpha=.92),g,g])
     ty=H*(.735 if V else .80); q=U if V else U
     if k>=0 and (s['text'] or s['num']):
         rem=(s['n']-u)*B; al=cl(k/.05)*cl((rem-.03)/.10); po=1+.35*np.exp(-k/.06)+.025*k; c=cam(s,u); jx,jy=c[6]*.35,c[7]*.35
