@@ -1,0 +1,15 @@
+# only what the cloud render needs is tracked
+/*
+!/.gitignore
+!/README.md
+!/.gitattributes
+!/final/
+!/*.m4a
+!/_work/
+/_work/*
+!/_work/clips/
+!/_work/text/
+!/_work/render_cloud.py
+!/_work/render_all.sh
+!/_work/mix2.py
+!/_work/mix2.wav
