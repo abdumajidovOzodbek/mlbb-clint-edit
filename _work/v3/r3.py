@@ -83,15 +83,19 @@ def cam(s,u):
         z+=A*(.42*np.exp(-k/.075)-.06*np.exp(-k/.2)*np.sin(k*15))
     if s['clip']!='rank': dx+=4*U*noise(0,T,1.2); dy+=5*U*noise(1,T,1.0); rot+=.35*noise(2,T,.8)
     if s.get('brk') and -.7<k<0: q=(k+.7)/.7; dx+=9*U*q*noise(3,T,16); dy+=9*U*q*noise(4,T,16)
+    if s['clip']=='rank': z*=.916
+    fit=V and 48<=s['start']<50                                        # whole VICTORY sign in the narrow frame
+    if fit: z=.875-.05*sine((s['start']+u-48)/2)
     t=u*B; r=(n-u)*B; TX=430 if V else 330
     for tr,q,io_ in((s['tr'],(1-cl(t/TI))**4 if t<TI else 0,1),(s['next'],(1-r/TO)**3 if r<TO else 0,-1)):   # transitions travel over real picture, never past its edge
         if not tr or not q or s['clip']=='rank' and tr!='zoom': continue
         if tr in'LR': P[0]+=io_*(1 if tr=='L' else -1)*TX*q*-1; z*=1+(.16 if V else .42)*q
         elif tr=='zoom': z*=1+(1.0 if io_==1 else .9)*q
         else: rot+=io_*(30 if V else 24)*q; z*=1+.85*q
-    zz=max(z,1.06 if V else 1.12) if s['clip']!='rank' else z; mx,my=W/BASE/zz/2+6,H/BASE/zz/2+2
+    zz=max(z,1.06 if V else 1.12) if s['clip']!='rank' and not fit else z; mx,my=W/BASE/zz/2+6,H/BASE/zz/2+2
     y0,y1=(Y0,Y1) if s['clip']!='rank' else (0,SH-34)
     P=np.array([min(max(P[0],mx),SW-mx) if 2*mx<SW else SW/2,min(max(P[1],y0+my),y1-my) if 2*my<y1-y0 else (y0+y1)/2])
+    if fit: P=np.array([960.,824-my])
     return P[0],P[1],zz,rot,yaw,pit,dx,dy
 def homo(c):
     cx,cy,z,ro,ya,pi,dx,dy=c; sc=BASE*z; r,y,p=np.radians([ro,ya,pi]); f=1.6*max(W,H)

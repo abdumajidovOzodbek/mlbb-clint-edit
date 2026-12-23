@@ -26,7 +26,11 @@ class C2:
             s.F.append(f)
         F=s.F; s.N=len(F); s.pos=path(n); dl=lambda v:np.convolve(np.array(v,int),np.ones(25,int),'same')>0
         pl=np.array([plus(f) for f in F]); s.on={f'p{i}':dl(pl[:,i]) for i in range(3)}; s.on['pop']=dl([popup(f) for f in F]) if n in('first','triple1') else np.zeros(s.N,bool)
+        s.fade()
         s.st={k:v for k,v in SHP.items() if k not in('joy','chat')}; s.b=np.any(list(s.st.values()),0); s.M={}; s.R={}; s.bn=np.convolve(np.array([bann(f) for f in F],int),np.ones(31,int),'same')>0; b=np.array(BRK[n]); s.sec=np.array([np.sum(b<=t) for t in range(s.N)]); s.X={}
+    def fade(s):                                     # half-faded "+" (numbers from pl.py)
+        if s.n=='triple2':
+            R=np.load('triple2_pl.npy'); s.on['p0']=s.on['p0']|(np.convolve(((R[:,0]>.2)&(R[:,1]>1.8)).astype(int),np.ones(37,int),'same')>0)[:s.N]
     def key(s,t): return tuple(bool(s.on[k][t]) for k in DYN)
     def mask(s,t):
         k=s.key(t)
