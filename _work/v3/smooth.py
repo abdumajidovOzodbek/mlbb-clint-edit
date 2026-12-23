@@ -3,7 +3,9 @@ import cv2,numpy as np,sys,os,glob
 from fit import rect; from clean import path,HZ,CL; from clean2 import SHP,DYN
 cv2.setNumThreads(1); SW,SH=1920,888; n=sys.argv[1]; os.makedirs('cl3',exist_ok=True)
 ids=sorted(int(p[-8:-4]) for p in glob.glob(f'cl2/{n}_*.png')); I=set(ids); pos=path(n)
-Z=np.any([v for k,v in SHP.items() if k not in('joy','chat')]+list(DYN.values()),0); c=cv2.VideoCapture(CL+n+'.mp4'); raw={}; t=0; W=6; C={}; B={}
+AX=[(1593,527),(1472,617),(1382,732),(1230,712)]
+ONLY=set(map(int,open(f'{n}_fix.txt').read().split())) if len(sys.argv)>2 else I
+Z=np.any([cv2.circle(np.zeros((SH,SW),np.uint8),a,215 if a!=(1485,173) else 85,1,-1)>0 for a in AX+[(1485,173)]]+[v for k,v in SHP.items() if k not in('joy','chat')]+list(DYN.values()),0); c=cv2.VideoCapture(CL+n+'.mp4'); raw={}; t=0; W=6; C={}; B={}
 def cl(j):
     if j not in C: C[j]=cv2.imread(f'cl2/{n}_{j:04d}.png'); B[j]=cv2.GaussianBlur(cv2.resize(C[j],(480,222),interpolation=cv2.INTER_AREA),(0,0),4).astype(np.float32)
     return C[j]
@@ -11,7 +13,7 @@ R=[]
 while 1:
     ok,f=c.read()
     if not ok: break
-    if t in I:
+    if t in I and t in ONLY:
         o=cl(t); m=((cv2.absdiff(o,f).max(2)>2)&Z).astype(np.uint8); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((9,9),np.uint8)); y,x=np.nonzero(m)
         if len(y)>50:
             G=rect(np.stack([x,y],1).astype(np.float64),HZ)+pos[t]; cur=o[y,x].astype(np.float32); acc=cur.copy(); ws=np.ones(len(y),np.float32); b0=B[t][np.minimum(y//4,221),x//4]
