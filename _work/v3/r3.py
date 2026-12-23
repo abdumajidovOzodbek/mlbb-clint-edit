@@ -173,7 +173,7 @@ def frame(fi):
         lab=f"{s['num']:02d} / 14"
         if word: 
             if k>.05: put(o,title(lab,int((78 if V else 60)*U),int(6*U),F2,0,False),W/2+jx,ty+jy+(158 if V else 120)*U,1,al*cl((k-.05)/.08))
-        else: slam(lab,(150 if V else 115)*U,W/2+jx,ty+jy+(60*U if s['num'] in(9,10,11,14) else 0),k,al,int(6*U),F2,False)
+        else: slam(lab,(150 if V else 115)*U,W/2+jx,ty+jy+((235 if V else 60)*U if s['num'] in(9,10,11,14) else 0),k,al,int(6*U),F2,False)
     elif k>=0 and s['text'] and (V or s['clip']!='legend'):
         tx,yy_=(s['tpv'] if V else s['tph']) if 'tpv' in s else (.5,ty/H); slam(s['text'],(190 if V else 150)*U,W*tx,H*yy_,k,1 if rank else cl((rem-.02)/.08))
     if s.get('hook') or (b<1.75):
