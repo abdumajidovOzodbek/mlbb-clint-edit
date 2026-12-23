@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont,ImageFilter
 from collections import OrderedDict
 from plan import *
 cv2.setNumThreads(int(os.environ.get('CVT','2')))
-V=sys.argv[1]=='v'; W,H=(1440,2560) if V else (2560,1440); SW,SH=1920,888; BASE=W/500 if V else W/1579; U=W/1440 if V else W/2560*1.25
+V=sys.argv[1]=='v'; W,H=(1440,2560) if V else (2560,1440); SW,SH=1920,888; BASE=W/458 if V else W/1440; U=W/1440 if V else W/2560*1.25
 Y0,Y1=26,866                                      # keep the phone's status row and home bar out of frame
 cl=lambda u:min(1.,max(0.,u))
 # ---------- look ----------
@@ -27,8 +27,8 @@ def grade(im,brk):
     q=cv2.resize(im,None,fx=.125,fy=.125,interpolation=cv2.INTER_AREA); m=cv2.convertScaleAbs(cv2.subtract(cv2.max(cv2.max(q[...,0],q[...,1]),q[...,2]),190),alpha=3.2)
     q=cv2.multiply(q,cv2.merge([m]*3),scale=1/255); gl=cv2.addWeighted(cv2.GaussianBlur(q,(0,0),3),.20,cv2.GaussianBlur(q,(0,0),15),.24,0)
     return cv2.add(im,cv2.resize(gl,(im.shape[1],im.shape[0])))
-from hud import base as hudm
-_m=cv2.resize(hudm(),None,fx=2,fy=2); BD=cv2.GaussianBlur(cv2.subtract(cv2.dilate(_m,np.ones((17,17),np.uint8)),cv2.erode(_m,np.ones((17,17),np.uint8))),(0,0),5)
+from clean2 import SHP
+_m=cv2.resize((np.any([v for k,v in SHP.items() if k not in('joy','chat')],0)*255).astype(np.uint8),None,fx=2,fy=2); BD=cv2.GaussianBlur(cv2.subtract(cv2.dilate(_m,np.ones((17,17),np.uint8)),cv2.erode(_m,np.ones((17,17),np.uint8))),(0,0),5)
 def soften(im):                                                       # melt hard seams left where a button covered something moving
     q=cv2.resize(cv2.GaussianBlur(cv2.resize(im,None,fx=.25,fy=.25,interpolation=cv2.INTER_AREA),(0,0),4),(im.shape[1],im.shape[0]))
     d=cv2.absdiff(im,q); d=cv2.max(cv2.max(d[...,0],d[...,1]),d[...,2]); w=cv2.blur(cv2.multiply(cv2.convertScaleAbs(cv2.subtract(d,14),alpha=8),BD,scale=1/255),(15,15)); w=cv2.merge([w]*3)
@@ -38,11 +38,11 @@ class Src:
     def fr(s,n,i,brk):
         k=(n,i,brk)
         if k not in s.c:
-            p=f'up/{n}_{i:04d}.jpg'; im=cv2.imread(p) if os.path.exists(p) else None
-            if im is None and not os.path.exists(f'cl/{n}_{i:04d}.png'):
+            p=f'up2/{n}_{i:04d}.jpg'; im=cv2.imread(p) if os.path.exists(p) else None
+            if im is None and not os.path.exists(f'cl3/{n}_{i:04d}.png'):
                 assert sys.argv[2]!='full',(n,i); c=cv2.VideoCapture(f'/home/user/mlbb-clint-edit/_work/clips/{n}.mp4'); c.set(1,i); im=cv2.resize(c.read()[1],None,fx=2,fy=2)
-            if im is None: im=cv2.resize(cv2.imread(f'cl/{n}_{i:04d}.png'),None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
-            if n!='rank': im=soften(im)
+            if im is None: im=cv2.resize(cv2.imread(f'cl3/{n}_{i:04d}.png'),None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
+            if n not in('rank','base'): im=soften(im)
             s.c[k]=grade(im,brk)
             while len(s.c)>3: s.c.popitem(False)
         return s.c[k]
@@ -74,7 +74,7 @@ def cam(s,u):
         w=.55; a=io((u-(kb-w+.04))/w); b=sine((u-kb-.5)/(n-kb-.5)); P=p0+(p1-p0)*a+(p2-p1)*b
         pre=sine(u/kb); z=1.09+.07*pre+.10*a-.13*b; rot=sg*(-2.4*(1-a)*pre+2.0*a*(1-1.6*b)); yaw=sg*(8*pre*(1-a)-6*a+9*b); pit=sg*3*(pre-a)
         if s.get('brk') and k<0: z=1.09+.36*sine(u/kb); rot=-4*sine(u/kb); yaw=10*sine(u/kb)
-    if not V and not pl: P=np.array([960+(P[0]-960)*.55,430+(P[1]-430)*.6]); z*=1.05; yaw*=.7
+    if not V and not pl: P=np.array([975+(P[0]-960)*(.72 if P[0]>960 else .25),430+(P[1]-430)*.7]); z*=1.05; yaw*=.7
     if (s['start']+u<12 or s['start']+u>=16) and s['clip']!='rank': q=((s['start']+u)%1)*B; z+=(.030 if s['start']+u>=16 else .018)*np.exp(-q/.12)*(1-np.exp(-q/.015))
     dx=dy=0.
     if k>=0 and s['clip']!='rank':                       # impact: 3 hard frames, then a quick settle
@@ -164,13 +164,13 @@ def frame(fi):
     def slam(t,size,cx,cy,k,al=1,trk=0,font=FT,fire=True):
         q=np.exp(-k/.035); put(o,title(t,int(size),trk,font,fire=fire),cx,cy,1+.9*q+.03*k,al*cl(k/.03),0,int(26*U*np.exp(-k/.05)))
     if k>=0 and s['num']:
-        al=cl((rem-.02)/.08); c=cam(s,u); jx,jy=(c[6]*.3,c[7]*.3) if rem>.1 else (0,0); word=s['text']
+        al=cl((rem-.02)/.08); c=cam(s,u); jx,jy=(c[6]*.3,c[7]*.3) if rem>.1 else (0,0); word=s['text'] if V or s['num']==1 else None              # 16:9 shows the game's own banner, so no second title there
         if word: slam(word,(205 if len(word)<10 else 185)*U*(1 if V else .74),W/2+jx,ty+jy,k,al)
         lab=f"{s['num']:02d} / 14"
         if word: 
             if k>.05: put(o,title(lab,int((78 if V else 60)*U),int(6*U),F2,0,False),W/2+jx,ty+jy+(158 if V else 120)*U,1,al*cl((k-.05)/.08))
         else: slam(lab,(150 if V else 115)*U,W/2+jx,ty+jy+(60*U if s['num'] in(9,10,11,14) else 0),k,al,int(6*U),F2,False)
-    elif k>=0 and s['text']:
+    elif k>=0 and s['text'] and (V or s['clip']!='legend'):
         tx,yy_=(s['tpv'] if V else s['tph']) if 'tpv' in s else (.5,ty/H); slam(s['text'],(190 if V else 150)*U,W*tx,H*yy_,k,1 if rank else cl((rem-.02)/.08))
     if s.get('hook') or (b<1.75):
         al=cl((1.75-b)*B/.10); slam('14 KILLS',(330 if V else 215)*U,W/2,H*(.68 if V else .74),b*B+.055,al)

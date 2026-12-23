@@ -2,15 +2,19 @@ import cv2,numpy as np,sys,os
 from hud import *; from fit import rect,mode
 cv2.setNumThreads(1); HZ=.00063
 CL='/home/user/mlbb-clint-edit/_work/clips/'
+BRK={}
 def path(n):
+    br=[0]
     P=np.load(f'{n}_trk.npy',allow_pickle=True); pos=[np.zeros(2)]; last=np.zeros(2)
     for q in P:
         d=last
         if len(q)>40:
             c,k=mode(rect(q[:,:2],HZ)-rect(q[:,2:],HZ),.35)
             if k>max(20,.12*len(q)): d=c
+            else: br.append(len(pos))
+        else: br.append(len(pos))
         last=d; pos.append(pos[-1]+d)
-    return np.array(pos)                        # camera ground position; ground = rect(px)+pos
+    BRK[n]=br; return np.array(pos)                        # camera ground position; ground = rect(px)+pos
 def plus(f):
     o=[]
     for x,y in((1388,530),(1298,695),(1550,440)):
