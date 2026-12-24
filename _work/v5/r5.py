@@ -19,22 +19,22 @@ class Src:                                   # source frames; full quality uses 
             s.c[k]=f
             for q in list(s.c)[:-6]: del s.c[q]
         return s.c[k]
-    def img(s,n,i):                          # -> image, scale vs source, x0,y0
+    def img(s,n,i,bx):                          # -> image, scale vs source, x0,y0
         if PV: return s.raw(n,i),1.,0,0
         k=('u',n,i)
         if k not in s.c:
             f=cv2.imread(f'up/{n}_{i:04d}.jpg'); assert f is not None,(n,i); s.c[k]=f
             for q in list(s.c)[:-6]: del s.c[q]
-        f=s.c[k]; x0,y0=(0,0) if f.shape[1]>3000 else (UX,UY); return f,2.,x0,y0
-UX,UY,UW,UH=416,8,1160,576
+        return s.c[k],2.,bx[0],bx[1]
+BX={id(s):box(s) for s in SH}
 DIS=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
 def flow(a,b):
     q=.5 if a.shape[1]<2000 else .25; f=lambda x:cv2.cvtColor(cv2.resize(x,None,fx=q,fy=q,interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY)
     return DIS.calc(f(a),f(b),None),q
-def frame(rd,n,t):                           # in-between frame; where the motion cannot be trusted keep the real nearest frame (no mush)
-    i=int(np.floor(t)); u=t-i; a,sc,x0,y0=rd.img(n,i)
+def frame(rd,n,t,bx):                           # in-between frame; where the motion cannot be trusted keep the real nearest frame (no mush)
+    i=int(np.floor(t)); u=t-i; a,sc,x0,y0=rd.img(n,i,bx)
     if u<.08: return a,sc,x0,y0
-    b=rd.img(n,i+1)[0]
+    b=rd.img(n,i+1,bx)[0]
     if u>.92: return b,sc,x0,y0
     f,q=flow(a,b); g,_=flow(b,a); h,w=f.shape[:2]; X,Y=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32))
     gb=cv2.remap(g,X+f[...,0],Y+f[...,1],cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); e=np.linalg.norm(f+gb,axis=2)
@@ -67,8 +67,8 @@ def cam(s,g):
     for (sh_,kb,num,big) in KILLS:
         k=(g-kb)*S
         if sh_ is s and k>=-.02:
-            k=max(k,0); W*=1-(.085 if big else .05)*np.exp(-k/.11)
-            a=(15 if big else 6)*np.exp(-k/.10); dx+=a*np.sin(k*2*np.pi*11)*.8; dy+=a*np.cos(k*2*np.pi*13); rot+=(.7 if big else .25)*np.exp(-k/.12)*np.sin(k*2*np.pi*8+.6)
+            k=max(k,0); W*=1-(.055 if big else .035)*np.exp(-k/.11)
+            a=(13 if big else 5)*np.exp(-k/.10); dx+=a*np.sin(k*2*np.pi*11)*.8; dy+=a*np.cos(k*2*np.pi*13); rot+=(.7 if big else .25)*np.exp(-k/.12)*np.sin(k*2*np.pi*8+.6)
             if big: fl=max(fl,.30*np.exp(-k/.05))
     if 0<=g<117 and s['clip'] not in('base','rank'): W*=1-.010*np.exp(-((g%4)*S)/.10)
     T=g*S+9; cx+=2.2*noise(0,T,.7); cy+=1.8*noise(1,T,.6)
@@ -81,8 +81,8 @@ def whip(g):                                  # sideways slide on three cuts onl
             if -WD<=q<WD: d=1 if s['tr']=='R' else -1; u=abs(q+.5)/WD; e=max(0,1-u)**2; return -d*np.sign(q+.5)*-e*OW*.55*(1 if q<0 else -1)*(-1 if q<0 else 1), 2*max(0,1-u)*OW*.55/WD
     return 0.,0.
 def render(rd,fi):
-    g,s=seg(fi); t=src(s,g); im,sc,x0,y0=frame(rd,s['clip'],t); cx,cy,W,dx,dy,rot,fl=cam(s,g); H=W*9/16
-    if s['clip'] in('base','rank') or (s['clip']=='first' and W>950): cx=min(max(cx,W/2+1),1919-W/2); cy=min(max(cy,H/2+1),887-H/2)
+    g,s=seg(fi); t=src(s,g); im,sc,x0,y0=frame(rd,s['clip'],t,BX[id(s)]); cx,cy,W,dx,dy,rot,fl=cam(s,g); H=W*9/16
+    if s['clip'] in('base','rank') or 1: cx=min(max(cx,W/2+1),1919-W/2); cy=min(max(cy,H/2+1),887-H/2)
     z=OW/(W*sc); M=cv2.getRotationMatrix2D(((cx-x0)*sc,(cy-y0)*sc),rot,z); M[0,2]+=OW/2-(cx-x0)*sc+dx*U; M[1,2]+=OH/2-(cy-y0)*sc+dy*U
     o=cv2.warpAffine(im,M,(OW,OH),flags=cv2.INTER_CUBIC if z>1 else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT_101)
     w,bl=whip(g)
