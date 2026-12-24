@@ -2,7 +2,7 @@ import cv2,numpy as np,sys,os,subprocess
 from plan5 import *
 from PIL import Image,ImageDraw,ImageFont
 cv2.setNumThreads(1 if 'full' in sys.argv else 3)
-CL='/home/user/mlbb-clint-edit/_work/clips/'; PV=os.environ.get('PV')=='1'; OW,OH=(1280,720) if PV else (2560,1440); U=OW/2560
+CL='/home/user/mlbb-clint-edit/_work/clips/'; PV=os.environ.get('PV')=='1'; OW,OH=(1280,720) if PV else (2560,1440); U=OW/2560; CH=OH; OH=round(OW*888/1920/2)*2; BAR=(CH-OH)//2   # whole recording stays visible, slim cinema bars top and bottom
 FULLW=('first0','base','rank')
 class Src:                                   # source frames; full quality uses the pre-made 2x files in up/
     def __init__(s): s.c={}; s.v={}
@@ -20,7 +20,7 @@ class Src:                                   # source frames; full quality uses 
             for q in list(s.c)[:-6]: del s.c[q]
         return s.c[k]
     def img(s,n,i,bx):                          # -> image, scale vs source, x0,y0
-        if PV: return s.raw(n,i),1.,0,0
+        return s.raw(n,i),1.,0,0   # untouched recording
         k=('u',n,i)
         if k not in s.c:
             f=cv2.imread(f'up/{n}_{i:04d}.jpg'); assert f is not None,(n,i); s.c[k]=f
@@ -64,6 +64,7 @@ LAB=label(); rng=np.random.RandomState(3); NZ=rng.randn(4,4000)
 def noise(k,t,f): x=t*f+500; i=int(x); u=x-i; u=u*u*(3-2*u); return NZ[k,i]*(1-u)+NZ[k,i+1]*u
 def cam(s,g):
     cx,cy,W=camera(s,g); dx=dy=rot=0.; fl=0.
+    ui=s['clip'] in('base','rank'); z=1+.10*min(1,max(0,(1578-W)/450 if ui else (1080-W)/120)); W=1920/z   # research: stay around 100-115%
     for (sh_,kb,num,big) in KILLS:
         k=(g-kb)*S
         if sh_ is s and k>=-.02:
@@ -81,7 +82,7 @@ def whip(g):                                  # sideways slide on three cuts onl
             if -WD<=q<WD: d=1 if s['tr']=='R' else -1; u=abs(q+.5)/WD; e=max(0,1-u)**2; return -d*np.sign(q+.5)*-e*OW*.55*(1 if q<0 else -1)*(-1 if q<0 else 1), 2*max(0,1-u)*OW*.55/WD
     return 0.,0.
 def render(rd,fi):
-    g,s=seg(fi); t=src(s,g); im,sc,x0,y0=frame(rd,s['clip'],t,BX[id(s)]); cx,cy,W,dx,dy,rot,fl=cam(s,g); H=W*9/16
+    g,s=seg(fi); t=src(s,g); im,sc,x0,y0=frame(rd,s['clip'],t,BX[id(s)]); cx,cy,W,dx,dy,rot,fl=cam(s,g); H=W*OH/OW
     if s['clip'] in('base','rank') or 1: cx=min(max(cx,W/2+1),1919-W/2); cy=min(max(cy,H/2+1),887-H/2)
     z=OW/(W*sc); M=cv2.getRotationMatrix2D(((cx-x0)*sc,(cy-y0)*sc),rot,z); M[0,2]+=OW/2-(cx-x0)*sc+dx*U; M[1,2]+=OH/2-(cy-y0)*sc+dy*U
     o=cv2.warpAffine(im,M,(OW,OH),flags=cv2.INTER_CUBIC if z>1 else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT_101)
@@ -91,18 +92,15 @@ def render(rd,fi):
     ui=s['clip']=='rank'; o=grade(o,ui).astype(np.float32)
     if not ui: o*=VIG
     if fl>.01: o=o*(1+.55*fl)+70*fl
-    if g<-5:                                   # small name tag in the opening only
-        a=np.clip((g+14.6)/1.6,0,1)*np.clip((-6.2-g)/1.5,0,1)
-        if a>0: m=(LAB*a)[...,None]; o=o*(1-m*.96)+245*m*.96
     b=1.
     if g>137: b=np.clip((END-.3-g)/3.7,0,1)
-    return np.clip(o*b,0,255).astype(np.uint8)
+    return cv2.copyMakeBorder(np.clip(o*b,0,255).astype(np.uint8),BAR,BAR,0,0,cv2.BORDER_CONSTANT)
 if __name__=='__main__':
     m=sys.argv[1]; rd=Src()
     if m=='full':
         a,b,o=int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; b=min(b,NFR)
         enc=['-c:v','libx264','-preset','veryfast','-crf','20'] if PV else ['-c:v','libx264','-preset','fast','-qp','8','-threads','1']
-        p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{OW}x{OH}','-r','60','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',*enc,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',o+'.tmp.mp4'],stdin=subprocess.PIPE)
+        p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{OW}x{CH}','-r','60','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',*enc,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',o+'.tmp.mp4'],stdin=subprocess.PIPE)
         for f in range(a,b): p.stdin.write(render(rd,f).tobytes())
         p.stdin.close(); assert p.wait()==0; os.replace(o+'.tmp.mp4',o)
     else:                                     # stills: out step step ...
