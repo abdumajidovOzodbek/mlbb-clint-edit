@@ -15,9 +15,9 @@ def pch(X,Y):
     return f
 F_=lambda g:(lambda t:float(g(t)))
 GA=pch([0,.55,.95,1.41,1.87,2.33,2.79,3.25,3.70,4.17,4.45],[4.40,5.08,5.50,6.14,6.53,6.95,7.37,7.86,8.22,8.55,8.80])
-GB=pch([15.20,15.24,15.50,15.76,16.24,16.72,17.02],[8.97,8.99,9.30,10.16,10.66,11.64,12.02])
-GC=pch([16.98,17.33,17.65,18.10],[16.40,16.93,17.22,17.60])
-GA,GB,GC=F_(GA),F_(GB),F_(GC)
+GB=pch([15.20,15.24,15.50,15.76,16.23],[8.97,8.99,9.55,10.13,10.64]); GD=pch([16.20,16.217,16.36,16.68,17.02],[11.49,11.51,11.64,11.92,12.20])
+GC=pch([16.98,17.14,17.33,17.65,18.10],[16.33,16.60,16.94,17.22,17.50])
+GA,GB,GC,GD=F_(GA),F_(GB),F_(GC),F_(GD)
 cache={}
 def gfr(n):
     if n not in cache:
@@ -122,7 +122,7 @@ def frame(f):
         if u>0: u=min(1,u); im=radial(warp(im,1-.42*u*u,c=HB),.55*u,HB,20)*(1+.35*u)
         return im
     if t<15.235:                                  # 2 3D fight
-        T=t-4.40; raw=three('fight',T,653); ex=1.0
+        T=t-4.40; raw=three('fight',T,651); ex=1.0
         for b,a in((2.09,.25),(5.07,.25)): ex+=a*dec(T,b,.045)
         im=grade3(raw,ex)
         if T<.22: im=radial(im,.42*(1-oe(T/.22)),n=20)
@@ -132,18 +132,18 @@ def frame(f):
             if 0<=T-b<.30: im=split(im,16*dec(T,b,.09),20)
         if t>15.19: im=direc(im,260,70)*1.25
         return im
-    if t<17.0:                                    # 3 kills
-        im=gradeg(game(GB,t)); z=1+1.9*(1-oe((t-15.24)/.32,3.2)); p=0
-        for b,a in((15.76,.09),(16.24,.05),(16.72,.10)): p=max(p,a*dec(t,b,.10))
-        sh=20*dec(t,15.24,.08)+10*dec(t,15.76,.06)+10*dec(t,16.72,.06)
-        im=warp(im,z*(1+p),sh*math.sin(f*2.7),sh*math.cos(f*3.3),c=HB if z<1.2 else (.57,.52)); im=radial(im,.40*(1-oe((t-15.24)/.30)),HB,18)
-        for b in(15.76,16.72): im=radial(im,.10*dec(t,b,.045),HB)
-        if t>16.965: im=direc(im,380*sm((t-16.95)/.05),0,20)
+    if t<16.995:                                  # 3 kills: explosion + GODLIKE | DOUBLE | TRIPLE, one clean cut between each
+        two=t>=16.212; im=gradeg(game(GD if two else GB,t)); p=0
+        z=1.06+.05*sm((t-16.2)/.8) if two else 1+1.9*(1-oe((t-15.24)/.32,3.2))
+        for b,a in((15.76,.09),(16.217,.10)): p=max(p,a*dec(t,b,.10))
+        sh=20*dec(t,15.24,.08)+8*dec(t,15.76,.06)+8*dec(t,16.217,.06)
+        im=warp(im,z*(1+p),sh*math.sin(f*2.7),sh*math.cos(f*3.3),c=HB if z<1.2 else (.57,.52))
+        if not two: im=radial(im,.40*(1-oe((t-15.24)/.30)),HB,18)
+        im=radial(im,.10*dec(t,15.76,.045),HB)
         return np.clip(im*(1+.5*dec(t,15.24,.05)),0,255)
-    if t<18.05:
-        im=gradeg(game(GC,t)); p=.10*dec(t,17.33,.10); im=warp(im,1.02+p+.04*sm((t-17)/1),c=(.555,.50))
-        if t<17.035: im=direc(im,380*(1-sm((t-17.0)/.05)),0,20)
-        im=radial(im,.12*dec(t,17.33,.05),(.55,.4)); 
+    if t<18.05:   # Gord dies at the top right: start close on him, then open up to the banner and the hero
+        im=gradeg(game(GC,t)); u=sm((t-17.36)/.55); im=warp(im,1.40-.30*u+.05*dec(t,17.33,.10),c=(.86-.30*u,.02+.38*u))
+        im=radial(im,.05*dec(t,17.33,.05),(.85,.25))
         if t>17.86: a=sm((t-17.86)/.18); im=im*(1-a)+pose1(f)*a
         return im
     if t<22.90:
