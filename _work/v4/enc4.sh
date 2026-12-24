@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+set -euo pipefail; cd "$(dirname "$0")"; cat ch/????.mjpg | ffmpeg -v error -y -f mjpeg -framerate 60 -i - -i mix4.wav -map 0:v -map 1:a -vf "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -preset slow -crf 18 -maxrate 24M -bufsize 48M -g 120 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 256k -shortest -movflags +faststart out/Clint_V4_Phonk_16x9_1440p.mp4; ls -la out
