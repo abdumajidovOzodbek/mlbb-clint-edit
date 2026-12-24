@@ -44,7 +44,7 @@ def three(sc,T,last):
     p=f'{TD}/{sc}/{n:05d}'
     if os.path.exists(p+'.exr'):
         os.environ['OPENCV_IO_ENABLE_OPENEXR']='1'
-    im=cv2.imread(p+'.jpg')
+    im=cv2.imread(p+'.jpg') if os.path.exists(p+'.jpg') else None
     if im is None: im=cv2.imread(p+'.png')
     if im is None: raise SystemExit('missing '+p)
     return cv2.resize(im,(W,H),interpolation=cv2.INTER_LANCZOS4).astype(np.float32) if im.shape[1]!=W else im.astype(np.float32)
@@ -86,9 +86,9 @@ def bloom(im,th,k,s=(6,22,60)):
     for x,w in zip(s,(.5,.32,.18)): o=o+cv2.GaussianBlur(q,(0,0),x*K/4*2)*w
     o=cv2.resize(o,(W,H)); return 255-(255-np.clip(im,0,255))*(255-np.clip(o*k,0,255))/255
 def grade3(im,ex=1.0):
-    x=np.clip(im*ex*1.12,0,255)/255; q=np.clip(x[...,1]-np.maximum(x[...,0],x[...,2]),0,1); x[...,0]+=q*.95; x[...,1]-=q*.30; g=x@np.array([.11,.59,.30],np.float32); g=g[...,None]
+    x=np.clip(im*ex*1.06,0,255)/255; q=np.clip(x[...,1]-np.maximum(x[...,0],x[...,2]),0,1); x[...,0]+=q*.95; x[...,1]-=q*.30; g=x@np.array([.11,.59,.30],np.float32); g=g[...,None]
     x=g+(x-g)*1.16; x=np.clip(x,0,1); c=x*x*(3-2*x); x=x*.42+c*.58
-    x=x+np.array([.030,.004,-.012],np.float32)*(1-g)**2*1.0; x=x*(1-(1-VG)*.85); return bloom(np.clip(x*255,0,255),178,.80)
+    x=x+np.array([.030,.004,-.012],np.float32)*(1-g)**2*1.0; x=x*(1-(1-VG)*.85); return bloom(np.clip(x*255,0,255),185,.62)
 def gradeg(im):
     x=np.clip(im/255,0,1); bl=cv2.GaussianBlur(x,(0,0),1.1*K); x=np.clip(x+(x-bl)*.42,0,1); g=(x@np.array([.11,.59,.30],np.float32))[...,None]
     x=g+(x-g)*1.14; c=x*x*(3-2*x); x=np.clip(x*.60+c*.40,0,1); x=x+np.array([.016,0,-.008],np.float32)*(1-g)**2; x=x*(1-(1-VG)*.85); return bloom(np.clip(x*255,0,255),205,.55)
@@ -130,7 +130,6 @@ def frame(f):
         for b in(3.08,3.83,4.42): im=radial(im,.10*dec(T,b,.04)); im=split(im,7*dec(T,b,.05)) if 0<=T-b<.12 else im
         for b in(2.09,5.07):
             if 0<=T-b<.30: im=split(im,16*dec(T,b,.09),20)
-        if abs(T-5.07)<.008: im=255-cv2.cvtColor(np.clip(im,0,255).astype(np.uint8),cv2.COLOR_BGR2GRAY)[...,None].astype(np.float32)*np.ones(3,np.float32); im=np.clip((im-70)*1.7,0,255)   # one impact frame
         if t>15.19: im=direc(im,260,70)*1.25
         return im
     if t<17.0:                                    # 3 kills
@@ -153,37 +152,31 @@ def frame(f):
             u=(t-22.50)/.40; c=(.47,.17); y=(yy/H-c[1])*9/16; x=xx/W-c[0]; r=np.sqrt(x*x+y*y)
             nz=cv2.resize(NZ,(W,H)); m=np.clip((u*1.30-.12-r+nz*.10)/.16,0,1); m=(m*m*(3-2*m))[...,None]; edge=(4*m*(1-m))**1.5; b=pose2(f)
             im=im*(1-m)+b*m+edge*np.array([255,190,90],np.float32)*.9
-        if 22.38<t<22.62 : im=bolt(im,.30,-.05,.47,.17,1.0 if f%4<3 else .25,f//4); im=np.clip(im*(1+.8*dec(t,22.40,.04)),0,255)
+        if 22.38<t<22.62 : im=bolt(im,.30,-.05,.47,.17,math.sin((t-22.38)/.24*math.pi)**.6,7); im=np.clip(im*(1+.28*dec(t,22.40,.08)),0,255)
         return im
     return pose2(f)
 NZ=sum(cv2.resize(np.random.default_rng(i).normal(0,1,(9*2**i,16*2**i)).astype(np.float32),(480,270),interpolation=cv2.INTER_CUBIC)*.45**i for i in range(4))
 def pose1(f):
-    t=f/60.; T=t-17.95; im=three('pose1',T,299); ex=1+.45*dec(t,20.60,.07)
-    if 20.20<=t<20.40: return np.zeros((H,W,3),np.float32)
+    t=f/60.; T=t-17.95; im=three('pose1',T,299); ex=1+.16*dec(t,20.60,.12)
     im=grade3(im,ex*1.05)
-    for b,d,v in((19.18,1,False),(19.41,-1,True),(19.64,-1,False),(19.87,1,True)):
+    for b,d,v in((19.18,1,False),(19.64,-1,False)):
         if 0<=t-b<.10: u=oe((t-b)/.10); im=tiles(im,(d*(u*2))%2,v); im=direc(im,240*(1-u),90 if v else 0)
-    for b in(20.67,21.00):
-        if 0<=t-b<.05: im=direc(warp(im,1.05,18*(-1)**f,0),110,(f*77)%180)
-    for b in(21.13,21.33):
-        u=t-b
-        if 0<=u<.075: im=wave(im,150*(1-u/.075),f*1.3,1.6,vert=b>21.2)
-        if .0167<u<.034: im=cv2.flip(im,1)
+    # whip into the close-up (camera changes at T=2.335)
+    c0=17.95+2.3375
+    if c0-.13<t<c0+.15:
+        u=(t-c0)/.13 if t<c0 else (t-c0)/.15; k=(1-abs(u))**1.6; im=direc(warp(im,1.04+.10*k,W/K*0+(-90 if t<c0 else 90)*k,0),620*k,0,24)
     if 21.76<t<21.88: im=direc(im,330*math.sin((t-21.76)/.12*math.pi),0,20)
-    for b in(18.25,18.72,20.60,22.15): im=warp(im,1+.05*dec(t,b,.09),c=(.45,.45))
+    for b in(18.25,18.72,19.41,19.87,20.60,21.06,21.33,22.15): im=warp(im,1+.055*dec(t,b,.10),c=(.45,.45))
     return im
 def pose2(f):
     t=f/60.; T=t-22.55; 
     if t>=25.52:
         u=min(1,(t-25.52)/1.10); im=np.full((H,W,3),255,np.float32); k=np.clip(1.5-u*2.6+(yy/H)*.9,0,1)[...,None]; return im*k*(1-sm((u-.7)/.3))
-    im=grade3(three('pose2',T,187),1.05+.5*dec(t,22.90,.10))
-    if 23.4<=t<23.68: s=70*(1-(t-23.4)/.28); im=direc(warp(im,1.06,0,s*math.sin(f*2.2)),s*1.6,90)
+    im=grade3(three('pose2',T,187),1.05+.16*dec(t,22.98,.12))
+    if 23.4<=t<23.68: s=(1-(t-23.4)/.28)**2; im=direc(warp(im,1+.05*s),70*s,90)
     if 23.68<=t<24.5:
-        a=1-(t-23.68)/.82; im=split(im,26*a*(.6+.4*math.sin(f*1.9)),0); g=warp(im,1+.14*a,c=(.47,.5)); im=im*(1-.28*a)+g*.28*a
-    for b in(24.62,24.78):
-        if 0<=t-b<.075: im=wave(im,170*(1-(t-b)/.075),f*1.1,1.4)
-    if 24.70<=t<24.735: im=cv2.flip(im,0)
-    for b in(22.98,23.21,24.10,24.95): im=warp(im,1+.045*dec(t,b,.09),c=(.47,.5))
+        a=1-(t-23.68)/.82; im=split(im,9*a*a,0); g=warp(im,1+.14*a,c=(.47,.5)); im=im*(1-.28*a)+g*.28*a
+    for b in(22.98,23.21,24.10,24.62,24.95): im=warp(im,1+.045*dec(t,b,.09),c=(.47,.5))
     if t>25.18: u=(t-25.18)/.34; im=radial(warp(im,1+.25*u*u,c=(.47,.45)),.55*u*u,(.47,.45),20); im=im*(1-u*u)+255*u*u
     return im
 if __name__=='__main__':

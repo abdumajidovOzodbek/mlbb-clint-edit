@@ -35,7 +35,19 @@ class Hero:
         else: s.arm.parent=s.root
         s.src=24.0; s.f0=1 if name=='gord' else 0
         s.bones=[b for b in s.arm.data.bones]; s.bn=[b.name for b in s.bones]
-        s.cache={}
+        # bones with no keys rest where the original file puts them, not at the bind pose
+        s.cache={}; s.dflt={}
+        if name!='gord':
+            from gltf import G,q2m
+            g=G(R0+f'mdl/{name}.glb'); N={x.get('name',''):x for x in g.N}
+            for b in s.bones:
+                x=N.get(b.name)
+                if not x: print('no node',b.name); continue
+                r=x.get('rotation',[0,0,0,1]); L_=Matrix.LocRotScale(Vector(x.get('translation',[0,0,0])),Quaternion((r[3],r[0],r[1],r[2])),Vector(x.get('scale',[1,1,1])))
+                if b.parent is None:  # bones hanging outside the skeleton root
+                    W=g.world('city_idle',0)[b.name]; L_=s.arm.matrix_basis.inverted()@Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))@Matrix([list(r_) for r_ in W])
+                R_=(b.parent.matrix_local.inverted()@b.matrix_local) if b.parent else b.matrix_local
+                s.dflt[b.name]=(R_.inverted()@L_).decompose()
         s.weapoff={}
         for w,h in WEAP.get(name,[]):
             FK=s.fk(s.sample('city_idle',.2)); s.weapoff[w]=(h,FK[h].inverted()@FK[w])
@@ -64,8 +76,9 @@ class Hero:
                     q=qa.slerp(qb,al)
                 else: q=Quaternion([D[(b,'rotation_quaternion',i)][1][0] for i in range(4)])
             elif (b,'rotation_euler',0) in D: q=Euler([g('rotation_euler',i,0) for i in range(3)]).to_quaternion()
-            else: q=Quaternion()
-            P[b]=(Vector([g('location',i,0) for i in range(3)]),q,Vector([g('scale',i,1) for i in range(3)]))
+            else: q=None
+            dl,dq,ds=s.dflt.get(b,(Vector((0,0,0)),Quaternion(),Vector((1,1,1))))
+            P[b]=(Vector([g('location',i,dl[i]) for i in range(3)]),dq.copy() if q is None else q,Vector([g('scale',i,ds[i]) for i in range(3)]))
         return P
     def fk(s,P):
         M={}
@@ -73,7 +86,8 @@ class Hero:
             l,q,sc=P[b.name]; B=Matrix.LocRotScale(l,q,sc)
             M[b.name]=(M[b.parent.name]@(b.parent.matrix_local.inverted()@b.matrix_local) if b.parent else b.matrix_local)@B
         return M
-    def pose(s,tl,t):
+    def pose(s,tl,t): return s.raw(tl,t,True)
+    def raw(s,tl,t,final=False):
         """tl: list of (t0,act,[(t,src sec),...],blend)"""
         i=0
         for k,c in enumerate(tl):
@@ -85,12 +99,23 @@ class Hero:
             return s.sample(c[1],sec)
         P=one(tl[i])
         if i>0 and tl[i][3]>0 and t<tl[i][0]+tl[i][3]:
-            a=smooth((t-tl[i][0])/tl[i][3]); Q=one(tl[i-1]); 
+            a=smooth((t-tl[i][0])/tl[i][3]); Q=s.raw(tl[:i],t) 
             for b in P:
                 qa,qb=Q[b][1],P[b][1].copy()
                 if qa.dot(qb)<0: qb.negate()
                 P[b]=(Q[b][0].lerp(P[b][0],a),qa.slerp(qb,a),Q[b][2].lerp(P[b][2],a))
+        if not final: return P
         for b,fn in getattr(s,'bscale',{}).items(): l,q,sc=P[b]; k=fn(t); P[b]=(l,q,sc*k)
+        for side,fn in getattr(s,'arms',{}).items():   # lift / swing an arm in the chest's own frame: fn(t)->(raise deg, forward deg)
+            up,fo=fn(t)
+            if abs(up)+abs(fo)<.01: continue
+            M=s.fk(P); b=f'Bip001 {side} UpperArm'; hr,hl=M['Bip001 R UpperArm'].translation,M['Bip001 L UpperArm'].translation
+            sd=(hr-hl).normalized()*(1 if side=='R' else -1); u=M['Bip001 Neck'].translation-M['Bip001 Spine'].translation; u=(u-sd*u.dot(sd)).normalized(); ax=sd.cross(u)
+            hd=M[b].translation.copy(); d=(M[f'Bip001 {side} Hand'].translation-hd).normalized(); R=Quaternion(ax,math.radians(up))
+            if (R@d).dot(sd)<d.dot(sd): R=Quaternion(ax,-math.radians(up))
+            F=Quaternion(u,math.radians(fo if side=='R' else -fo))   # + = forward
+            N=Matrix.Translation(hd)@(F@R).to_matrix().to_4x4()@Matrix.Translation(-hd)@M[b]; bb=s.arm.data.bones[b]
+            P[b]=(bb.matrix_local.inverted()@bb.parent.matrix_local@M[bb.parent.name].inverted()@N).decompose()
         if s.weapoff:
             M=s.fk(P)
             for w,(h,o) in s.weapoff.items():
@@ -107,6 +132,10 @@ class Hero:
                 l,q,sc=P[b]
                 if b in prev and prev[b].dot(q)<0: q=q.copy(); q.negate()
                 prev[b]=q; L[k,j]=l; Qs[k,j]=q; S[k,j]=sc
+        if n>12:
+            sg=1.15; kr=np.exp(-.5*(np.arange(-4,5)/sg)**2); kr/=kr.sum()
+            def sm(X): Y=np.concatenate([X[:1]]*4+[X]+[X[-1:]]*4); return sum(w*Y[i:i+n] for i,w in enumerate(kr))
+            L=sm(L); Qs=sm(Qs); Qs/=np.linalg.norm(Qs,axis=2,keepdims=True)
         act=bpy.data.actions.new(s.tag+'_bake'); ad=s.arm.animation_data or s.arm.animation_data_create()
         sl=act.slots.new('OBJECT',s.arm.name); lay=act.layers.new('l'); st=lay.strips.new(type='KEYFRAME'); cb=st.channelbag(sl,ensure=True)
         ad.action=act; ad.action_slot=sl

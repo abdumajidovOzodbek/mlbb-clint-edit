@@ -187,3 +187,12 @@ def petals(c,t0,dur,n,L,cols=GOLD,strength=7,seed=1,up=.5,w=.16,axis=None):
             u=x/5; e=1-(1-u)**3; o.location=Vector(c)+d*l*.75*e; o.scale=(ww*(1-u*.75),ww*(1-u*.75),l*(.25+.75*math.sin(min(1,u*1.6)*math.pi/2))*(1-u*.35))
             o.keyframe_insert('location',frame=(t0+dur*u)*FPS); o.keyframe_insert('scale',frame=(t0+dur*u)*FPS)
         lin(o); show(o,t0,t0+dur)
+
+def cull_embers(cm,T,near=3.4):
+    s=bpy.context.scene; E=[o for o in s.objects if o.name.startswith('emb')]; bad=set()
+    for f in range(0,int(T*FPS),4):
+        s.frame_set(f); c=cm.matrix_world.translation.copy()
+        for o in E:
+            if o not in bad and (o.matrix_world.translation-c).length<near: bad.add(o)
+    for o in bad: bpy.data.objects.remove(o)
+    print('embers removed',len(bad),'of',len(E))

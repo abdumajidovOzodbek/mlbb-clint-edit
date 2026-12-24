@@ -23,6 +23,8 @@ else:
     put('lapu','city_idle',[(0,1.0),(D,1.0+D*.8)],P,-4)
     put('martis','dead',[(0,1.45),(D,1.5)],P+V3((-1.9,-.6,0)),70,gain=1.7)
     put('sun','dead',[(0,1.3),(D,1.5)],P+V3((1.55,.15,0)),-60,gain=1.25)
+    put('sun','dead',[(0,1.4),(D,1.5)],P+V3((3.3,1.7,0)),25,gain=1.25)
+    put('sun','dead',[(0,1.35),(D,1.5)],P+V3((-3.4,.6,0)),150,gain=1.25)
     put('gord','dead',[(0,9),(D,9)],P+V3((-1.5,1.6,0)),70,sc=1.3*1.6,gain=1.6)
     az=[(0,-78),(D,-98)]; el=[(0,0),(D,2.5)]; di=[(0,4.6),(.4,8.1,'O'),(D,7.4)]; fv=[(0,58),(D,55)]; tg=lambda t:P+V3((.15,0,2.05)); rl=[(0,-5),(D,4)]
     text3d('UNDISPUTED.',P+V3((.1,2.4,4.12)),(90,0,0),.92,(.10,.80,1.0),3.2,'CinzelDecorative-Black.ttf',extr=.04,tag='t1',keys=[(0,0),(.3,1),(D,1)])
@@ -42,4 +44,4 @@ fc=[c for c in fcs(cm) if c.data_path=='rotation_quaternion']
 for i in range(1,len(fc[0].keyframe_points)):
     if sum(c.keyframe_points[i-1].co[1]*c.keyframe_points[i].co[1] for c in fc)<0:
         for c in fc: c.keyframe_points[i].co[1]*=-1
-lin(cm); lin(cm.data); s.frame_start=0; s.frame_end=int(D*FPS); fastcycles(); bpy.ops.wm.save_as_mainfile(filepath=R0+f'bl/pose{W}.blend'); print('SAVED',W)
+lin(cm); lin(cm.data); cull_embers(cm,D,3.2); s.frame_start=0; s.frame_end=int(D*FPS); fastcycles(); bpy.ops.wm.save_as_mainfile(filepath=R0+f'bl/pose{W}.blend'); print('SAVED',W)

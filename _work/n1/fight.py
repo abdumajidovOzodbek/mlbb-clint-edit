@@ -11,31 +11,55 @@ face=135
 # ---- Lapu-Lapu
 lp=Hero('lapu'); lp.root.scale=(SC,)*3; hero_mats(lp)
 lp.bscale={'Bip001 Prop1':lambda t: 1.0+.42*smooth((t-1.80)/.22)}
-tlL=[(0,'skill3',[(0,.40),(1.2,.60),(1.72,.72),(SL-.03,.95),(2.6,1.05),(2.75,1.2)],0),
-     (2.66,'skill2_1',[(2.66,.02),(3.06,.40),(3.2,.50),(3.5,.80)],.10),
-     (3.48,'attack1_1',[(3.48,.0),(3.77,.25),(3.90,.37),(4.12,.62)],.10),
-     (4.10,'attack2_1',[(4.10,.0),(4.38,.27),(4.5,.40),(4.66,.8)],.10),
-     (4.64,'attack4_1',[(4.64,.0),(4.90,.20),(HIT,.36),(5.5,.50),(8.75,.86),(10.0,1.18),(10.9,1.26)],.08)]
+tlL=[(0,'skill3',[(0,.40),(1.2,.60),(1.72,.72),(SL-.03,.95),(2.40,1.04),(3.2,1.75)],0),
+     (2.52,'skill2_1',[(2.52,.0),(2.72,.08),(3.08,.38),(3.9,1.15)],.30),
+     (3.44,'attack1_1',[(3.44,.0),(3.58,.03),(3.83,.26),(4.6,.95)],.24),
+     (4.05,'attack2_1',[(4.05,.0),(4.17,.03),(4.42,.27),(5.2,.95)],.24),
+     (4.58,'attack4_1',[(4.58,.0),(4.72,.03),(HIT,.35),(5.5,.50),(8.75,.86),(10.0,1.18),(10.9,1.26)],.20)]
 posL=[(0,L0+V3((-.2,-.2,2.3))),(1.72,L0+V3((0,0,2.5))),(SL-.02,L0,'i'),(2.7,L0),(3.05,L0+V3((.35,.35,0))),(3.5,L0+V3((.2,.2,0))),(3.8,L0+V3((.55,.5,0))),(4.66,L0+V3((.7,.65,0))),(HIT,L0+V3((1.0,.95,0)))]
 yawL=[(0,26),(1.70,104),(SL-.06,face,'s'),(11,face)]
 lp.bake(tlL,0,D,posL,yawL)
 # ---- Martis
 mt=Hero('martis'); mt.root.scale=(SC,)*3; hero_mats(mt,gain=1.7)
 def slow(t): return pw([(HIT,0),(HIT+.30,.26,'l'),(HIT+1.0,.40,'l'),(7.9,.62,'l'),(8.4,1.0,'l'),(D,3,'l')],t)
-tlM=[(0,'fight_idle',[(0,.2),(2,1.6)],0),(SL,'verigo',[(SL,.1),(2.7,.6)],.07),(2.72,'attack3',[(2.72,.05),(3.02,.32),(3.2,.5)],.12),(3.14,'verigo',[(3.14,0),(3.45,.3)],.06),(3.42,'skill1',[(3.42,.25),(3.78,.62),(3.9,.7)],.12),
-     (3.84,'verigo',[(3.84,.1),(4.1,.4)],.06),(4.06,'attack1',[(4.06,.05),(4.36,.27),(4.45,.35)],.10),(4.44,'verigo',[(4.44,.0),(HIT,.5)],.06),(HIT+.05,'dead',[(HIT,.80),(HIT+.3,.90),(7.8,.96),(8.3,1.3)],.12)]
+tlM=[(0,'fight_idle',[(0,.2),(2,1.6),(3,1.95)],0),(SL+.02,'verigo',[(SL,.0),(2.9,.75)],.14),
+     (2.60,'attack3',[(2.60,.0),(2.76,.03),(3.08,.31),(4.0,1.2)],.28),(3.46,'attack1',[(3.46,.0),(3.58,.03),(3.83,.27),(4.6,1.0)],.26),
+     (4.06,'attack2',[(4.06,.0),(4.16,.03),(4.42,.30),(5.2,1.0)],.26),(4.56,'verigo',[(4.56,.0),(5.3,.6)],.28),(HIT+.03,'dead',[(HIT,.80),(HIT+.3,.90),(7.8,.96),(8.3,1.3),(8.7,1.55)],.14)]
 PIN=V3((-1.40,-1.40,1.75))
-posM=[(0,M0),(SL,M0),(2.35,M0+V3((.55,.55,0)),'o'),(2.72,M0+V3((.55,.55,0))),(3.02,M0+V3((-.05,-.05,0))),(3.14,M0),(3.4,M0+V3((.6,.6,0)),'o'),(3.78,M0+V3((.05,.05,0))),(3.84,M0+V3((.05,.05,0))),(4.08,M0+V3((.5,.5,0)),'o'),(4.36,M0+V3((.15,.15,0))),(4.46,M0+V3((.15,.15,0))),(4.7,M0+V3((.42,.42,0)),'o'),(HIT+.045,M0+V3((.42,.42,0))),
+G_=lambda k:M0+V3((k,k,0))
+posM=[(0,G_(0)),(SL,G_(0)),(2.45,G_(.75),'o'),(2.62,G_(.75)),(3.05,G_(.05)),(3.08,G_(.05)),(3.42,G_(.62),'o'),(3.54,G_(.62)),(3.81,G_(.12)),(3.83,G_(.12)),(4.12,G_(.60),'o'),(4.18,G_(.60)),(4.40,G_(.18)),(4.42,G_(.18)),(4.78,G_(.50),'o'),(HIT+.045,G_(.50)),
       (HIT+.28,V3((-2.3,-2.3,1.25)),'l'),(HIT+1.0,PIN,'o'),(7.9,PIN+V3((.10,.10,.16)),'l'),(8.5,V3((-2.3,-1.0,.0)),'i')]
+# keep the two bodies apart: measure hip distance on every frame and push Martis back smoothly where they would overlap
+def hip(h,tl,pos,t):
+    p=h.arm.matrix_basis@h.fk(h.raw(tl,t))['Bip001 Pelvis'].translation*1.0; return pw(pos,t)+Matrix.Rotation(math.radians(face if h is lp else face+180),4,'Z').to_3x3()@(p*SC)
+u_=V3((1,1,0)).normalized(); ts=[2.4+i/30 for i in range(int((HIT-2.4)*30)+1)]
+gap=np.array([(hip(mt,tlM,posM,t)-hip(lp,tlL,posL,t)).dot(u_) for t in ts]); need=np.clip(1.62-gap,0,None); print('min gap before',round(gap.min(),2))
+need=np.array([need[max(0,i-3):i+4].max() for i in range(len(need))]); kr=np.exp(-.5*(np.arange(-6,7)/2.4)**2); kr/=kr.sum(); need=np.convolve(np.pad(need,6,'edge'),kr,'valid')
+pm0=list(posM); push=lambda t: float(np.interp(t,[2.2]+ts+[HIT+.28],[0]+list(need)+[0]))
+posM=[(f/60,V3(pw(pm0,f/60))+u_*push(f/60),'l') for f in range(-2,int(D*60)+4)]
+print('min gap after',round(min((hip(mt,tlM,posM,t)-hip(lp,tlL,posL,t)).dot(u_) for t in ts),2))
 yawM=[(0,face+180),(D,face+180)]
 tiltM=[(0,(0,0)),(HIT,(0,0)),(HIT+.3,(-14,0),'l'),(HIT+1.0,(-24,8),'o'),(7.9,(-30,12),'l'),(8.5,(10,0))]
+def arm_(k):
+    def f(t):
+        a=pw([(0,14),(SL,14),(2.45,50,'o'),(2.70,30),(2.92,92),(3.10,84),(3.40,22),(3.52,24),(3.70,94),(3.87,86),(4.08,24),(4.14,26),(4.30,96),(4.46,88),(4.80,18),(HIT,26),(HIT+.14,70,'o'),(HIT+1.0,58),(7.9,66),(8.5,30),(D,30)],t)
+        q=pw([(2.70,0),(2.92,-28),(3.10,38,'l'),(3.40,0),(3.52,0),(3.70,-28),(3.87,38,'l'),(4.08,0),(4.14,0),(4.30,-28),(4.46,38,'l'),(4.80,0)],t)
+        return (a*(1 if k else .86),q)
+    return f
+mt.arms={'R':arm_(1),'L':arm_(0)}
 mt.bake(tlM,0,D,posM,yawM,tiltM)
-# ---- Sun: thrown away by the slam, watches from behind, comes back for one jump and gets cut
-sn=Hero('sun'); sn.root.scale=(SC,)*3; hero_mats(sn,gain=1.25)
-tlS=[(0,'fight_idle',[(0,0),(2,1.9)],0),(SL,'dead',[(SL,.30),(2.5,.86),(2.8,1.0),(D,1.5)],.06)]
-posS=[(0,S0),(SL,S0),(2.12,S0+V3((-.3,.2,.3))),(2.62,S0+V3((-6.5,4.6,1.2)),'o'),(D,S0+V3((-6.5,4.6,1.2)))]
-yawS=[(0,85),(D,85)]
-sn.bake(tlS,0,D,posS,yawS,[(0,(0,0)),(SL,(0,0)),(SL+.2,(0,0)),(D,(0,0))])
+# ---- Sun and his two doubles (three on screen at 8.7 s of the clip): all are blown off their feet and stay on the floor
+FL=.60
+def mk_sun(i,S0,bd_,yaw,lag,far,idle):
+    S0=V3(S0); bd_=V3(bd_).normalized(); h=Hero('sun','sun%d'%i); h.root.scale=(SC,)*3; hero_mats(h,gain=1.25); s0=SL+lag
+    tl=[(0,'fight_idle',[(0,idle),(3,idle+3)],0,True),(s0,'dead',[(s0,.25),(s0+.30,.62),(s0+FL,1.0),(s0+FL+.5,1.45),(D,1.5)],.12)]
+    def sp(t):
+        if t<=s0: return S0
+        x=min(1,(t-s0)/FL); y=min(1,max(0,(t-s0-FL)/.45)); return S0+bd_*(far*x+.5*(1-(1-y)**2))+V3((0,0,4*1.05*x*(1-x)))
+    h.bake(tl,0,D,[(f/60,sp(f/60),'l') for f in range(-2,int(D*60)+4)],[(0,yaw),(D,yaw)],[(0,(0,0)),(s0,(0,0)),(s0+.22,(-16,0)),(s0+FL,(0,0)),(D,(0,0))]); return h
+sn=mk_sun(1,(-5.55,-2.35,0),(-.56,.83,0),34,.00,2.1,.0)
+sn2=mk_sun(2,(-7.0,-3.9,0),(-1,.12,0),95,.04,1.9,.7)
+sn3=mk_sun(3,(-3.1,-1.1,0),(.30,.95,0),-20,.08,1.6,1.3)
 # ---------------- VFX
 tp1=tips(lp,'Object003','Bip001 Prop1'); tp2=tips(lp,'Object002','Bip001 Prop2'); print('tips',tp1,tp2)
 def TL(b,t0,t1,**k): tip,base=(tp1 if b=='Bip001 Prop1' else tp2); return trail(lp,tlL,posL,yawL,b,tip,base,t0,t1,**k)
@@ -44,7 +68,7 @@ for o in lp.mesh:
     if o.name.startswith('Object002'):
         for f,hd in((-1,False),(int(SL*FPS)-1,False),(int(SL*FPS),True)): o.hide_render=hd; o.keyframe_insert('hide_render',frame=f)
 TL(P1,1.80,SL,tail=.22,strength=9); TL(P2,1.80,SL,tail=.22,strength=9)
-for a,b in((2.78,3.10),(3.55,3.86),(4.18,4.44),(4.86,HIT+.02)):
+for a,b in((2.94,3.12),(3.66,3.88),(4.24,4.46),(4.88,HIT+.02)):
     TL(P1,a,b,tail=.17,strength=6)
 mtip,mbase=tips(mt,'axll_wq','Bone034')
 # martis red slashes (weapon verts mixed between both bones -> take the ones of each bone)
@@ -53,7 +77,7 @@ def wt(bn):
     P=[inv@(mt.arm.matrix_world.inverted()@o.matrix_world@v.co) for v in o.data.vertices if any(g.group==gi and g.weight>.5 for g in v.groups)]; P.sort(key=lambda p:p.length); return P[-1],P[-1]*.3
 for bn in('Bone034','Bone035b'):
     tip,base=wt(bn)
-    for a,b in((2.84,3.08),(3.56,3.82),(4.18,4.40)): trail(mt,tlM,posM,yawM,bn,tip,base,a,b,cols=RED,tail=.13,strength=5)
+    for a,b in((2.95,3.10),(3.70,3.85),(4.29,4.44)): trail(mt,tlM,posM,yawM,bn,tip,base,a,b,cols=RED,tail=.13,strength=5)
 # storm charge in the air: golden wisps round the hero + falling streak
 C0=L0+V3((.75,.75,0))
 gpos('fire',[(0,L0+V3((.6,-2.0,4.0))),(1.0,L0+V3((1.4,-1.8,4.0))),(1.75,L0+V3((2.0,-1.2,4.2))),(SL,C0+V3((0,0,.9))),(3.0,C0+V3((0,0,1.0))),(HIT-.02,L0+V3((1.6,1.6,1.4))),(6.2,L0+V3((1.6,1.6,1.0))),(D,L0+V3((1.6,1.6,.7)))])
@@ -79,10 +103,9 @@ for v in gb.vertices: v.co.z=(v.co.z-min(zz)) if not flip else (max(zz)-v.co.z)
 G=bpy.data.objects.new('gblade',gb); s.collection.objects.link(G); G.visible_shadow=False; G.location=L0+V3((-.3,-.3,.5)); G.rotation_mode='QUATERNION'; G.scale=(3.0,)*3
 for t,a in((1.86,-35),(SL,84),(SL+.5,86)): G.rotation_quaternion=Quaternion((0,0,1),math.radians(45))@Quaternion((0,1,0),math.radians(a)); G.keyframe_insert('rotation_quaternion',frame=t*FPS)
 lin(G); vkey(gm,'fade',[(1.86,0),(1.95,1),(SL+.12,1),(SL+.42,0)]); show(G,1.86,SL+.44)
-show_=[(o.keyframe_insert('hide_render',frame=0),setattr(o,'hide_render',True),o.keyframe_insert('hide_render',frame=int(2.62*FPS))) for o in sn.mesh]
 # clash hits
-for t,p in((3.08,(1.3,1.3,1.55)),(3.83,(1.35,1.35,1.45)),(4.42,(1.35,1.35,1.6))):
-    c=L0+V3(p); ball(c,t,.20,.8,GOLD,12); petals(c,t,.20,9,1.5,GOLD,8,seed=int(t*7),up=1.0,w=.07); sparks(c,t,34,8,.38,seed=int(t*9),up=.8,g=6)
+for t in(3.08,3.83,4.42):
+    c=hip(lp,tlL,posL,t).lerp(hip(mt,tlM,posM,t),.56); c.z=1.5; ball(c,t,.20,.8,GOLD,12); petals(c,t,.20,9,1.5,GOLD,8,seed=int(t*7),up=1.0,w=.07); sparks(c,t,34,8,.38,seed=int(t*9),up=.8,g=6)
 # the big hit
 HP=L0+V3((1.75,1.75,1.5)); W=[(0,(1,.35,.05)),(.5,(1,.8,.35)),(1,(1,1,.95))]
 ball(HP,HIT,.20,1.0,GOLD,5); petals(HP,HIT,.42,26,3.4,W,5,seed=5,up=1.6,w=.055,axis=(1,1,.3)); shock(HP+V3((.9,.9,.2)),HIT+.03,.42,.3,4.4,GOLD,3.2,z=0,thick=.3,normal=(1,-.15,.35)); shock(L0+V3((1.7,1.7,0)),HIT,.5,.4,5,GOLD,6)
@@ -92,7 +115,7 @@ cracks(L0+V3((1.1,1.0,0)),HIT,D,2.3,GOLD,4.2,seed=11,hold=.8)
 # atmosphere
 embers((-4.5,-5,3),(9,8,3),90,0,D,CYAN,2.2,'emc',r=(.007,.022)); embers((-4.5,-5,2.5),(6,6,2.5),70,SL,D,GOLD,3.5,'emg',r=(.006,.018),seed=6,vz=.9)
 # name in light on the pit floor and standing by the turret
-text3d('UNDISPUTED.',(-2.66,.54,.95),(90,0,45),.80,(.10,.80,1.0),3.6,'CinzelDecorative-Black.ttf',extr=.04,tag='txt2',keys=[(0,0),(HIT+.2,0),(HIT+.8,1),(7.9,1),(8.3,0)])
+text3d('UNDISPUTED.',(-3.0,.20,1.05),(90,0,45),.74,(.10,.80,1.0),3.6,'CinzelDecorative-Black.ttf',extr=.04,tag='txt2',keys=[(0,0),(HIT+.2,0),(HIT+.8,1),(7.9,1),(8.3,0)])
 # storm flashes
 bs=bolt.inputs['Scale']
 for t,v in((0,1),(.30,1),(.34,2.6),(.44,.8),(.50,2.0),(.8,1),(1.28,1),(1.31,2.8),(1.5,1),(HIT,.7),(6.35,.5),(6.38,2.8),(6.5,.7),(6.56,2.2),(6.9,.6),(7.5,.6),(7.53,2.2),(7.8,.7),(D,.7)): bs.default_value=v; bs.keyframe_insert('default_value',frame=t*FPS)
@@ -108,7 +131,7 @@ def ch(t):
         if j not in chest: chest[j]=bone_w(lp,tlL,posL,yawL,'Bip001 Spine1',max(0,j/30))
     return sum((chest[j] for j in(k-2,k-1,k,k+1,k+2)),V3())/5
 GR=L0+V3((.9,.9,1.0)); PT=V3((-2.25,-2.25,1.95)); LC=L0+V3((1.55,1.75,.95))
-az=[(0,-122),(.38,-104,'o'),(1.72,-30,'s'),(SL,-66),(2.50,-80,'l'),(3.25,-46,'s'),(4.35,-14,'s'),(HIT,-46,'s'),(6.0,-58,'o'),(7.85,-41,'l'),(8.45,-6,'s'),(10.84,-84,'l')]
+az=[(0,-122),(.38,-104,'o'),(1.72,-30,'s'),(SL,-50),(2.50,-58,'l'),(3.25,-46,'s'),(4.35,-14,'s'),(HIT,-46,'s'),(6.0,-58,'o'),(7.85,-41,'l'),(8.45,-6,'s'),(10.84,-84,'l')]
 el=[(0,26),(.38,-6,'o'),(1.0,-13),(1.70,-12),(SL-.04,38,'s'),(2.5,36,'l'),(3.25,24,'s'),(4.4,20),(HIT,16),(6.0,-7,'s'),(7.85,-5,'l'),(8.45,8,'s'),(10.84,48,'s')]
 di=[(0,1.5),(.40,7.6,'O'),(1.72,6.6),(SL,11.8),(2.6,10.6,'l'),(3.25,8.0,'s'),(4.35,8.2),(4.85,9.6,'s'),(HIT,9.0),(6.0,6.5),(7.85,5.55,'l'),(8.45,6.6,'s'),(10.84,9.8,'s')]
 fv=[(0,46),(.4,56),(1.72,54),(SL,50),(HIT,50),(6.1,62),(7.85,58),(8.45,50),(10.84,40)]
@@ -139,5 +162,5 @@ for i in range(1,n):
     if sum(x*y for x,y in zip(a,b))<0:
         for c in fc: c.keyframe_points[i].co[1]*=-1
 lin(cm); lin(cm.data)
-s.frame_start=0; s.frame_end=int(D*FPS); fastcycles()
+cull_embers(cm,D); s.frame_start=0; s.frame_end=int(D*FPS); fastcycles()
 bpy.ops.wm.save_as_mainfile(filepath=R0+'bl/fight.blend'); print('SAVED',len(bpy.data.objects))
