@@ -153,7 +153,7 @@ def frame(f):
     return pose2(f)
 NZ=sum(cv2.resize(np.random.default_rng(i).normal(0,1,(9*2**i,16*2**i)).astype(np.float32),(480,270),interpolation=cv2.INTER_CUBIC)*.45**i for i in range(4))
 def pose1(f):
-    t=f/60.; T=t-17.95; im=grade3(three('pose1',T,299),1.05)
+    t=f/60.; T=t-17.95; im=grade3(three('pose1',T,298),1.05)
     # whip into the close-up (camera changes at T=2.335)
     c0=17.95+2.3375
     if c0-.13<t<c0+.15:
@@ -162,7 +162,7 @@ def pose1(f):
     for b in(18.72,20.60,21.52): x=(t-b)/.55; k+=.030*(math.sin(math.pi*x**.45) if 0<x<1 else 0)   # slow, soft push on the beat
     return warp(im,1+k,c=(.45,.45)) if k else im
 def pose2(f):
-    t=f/60.; T=max(0,t-22.40); im=grade3(three('pose2',T,250),1.05)
+    t=f/60.; T=max(0,t-22.40); im=grade3(three('pose2',T,249),1.05)
     return im*(1-sm((t-25.35)/1.10))     # one slow fade to black, nothing else
 if __name__=='__main__':
     if out.endswith('.jpg'):
