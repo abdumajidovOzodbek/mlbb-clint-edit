@@ -54,12 +54,12 @@ def slow(t): return pw([(HIT,0),(HIT+.30,.26,'l'),(HIT+1.0,.40,'l'),(7.9,.62,'l'
 tlM=[(0,'fight_idle',[(0,.2),(2,1.6),(3,1.95)],0),(SL+.02,'verigo',[(SL,.0),(2.9,.75)],.14),
      (2.60,'attack3',[(2.60,.0),(2.76,.03),(3.08,.31),(4.0,1.2)],.28),(3.46,'attack1',[(3.46,.0),(3.58,.03),(3.83,.27),(4.6,1.0)],.26),
      (4.06,'attack2',[(4.06,.0),(4.16,.03),(4.42,.30),(5.2,1.0)],.26),(4.56,'verigo',[(4.56,.0),(5.3,.6)],.28),(HIT+.03,'dead',[(HIT,.80),(HIT+.3,.90),(7.8,.96),(8.3,1.3),(8.7,1.55),(11,1.55)],.14),
-     (8.98,'verigo',[(8.98,0),(12,3)],.42,True),(9.50,'run',[(9.50,0),(12,2.5)],.26,True)]
+     (8.98,'verigo',[(8.98,0),(12,3)],.42,True),(9.50,'run',[(9.50,0),(12,2.5)],.26,True),(10.22,'attack1',[(10.22,.0),(10.9,.24)],.28)]
 C2=V3((-3.15,-2.0,0)); yto=lambda a,b: math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))+90
 PIN=V3((-1.40,-1.40,1.75))
 G_=lambda k:M0+V3((k,k,0))
 posM=[(0,G_(0)),(SL,G_(0)),(2.45,G_(.75),'o'),(2.62,G_(.75)),(3.05,G_(.05)),(3.08,G_(.05)),(3.42,G_(.62),'o'),(3.54,G_(.62)),(3.81,G_(.12)),(3.83,G_(.12)),(4.12,G_(.60),'o'),(4.18,G_(.60)),(4.40,G_(.18)),(4.42,G_(.18)),(4.78,G_(.50),'o'),(HIT+.045,G_(.50)),
-      (HIT+.28,V3((-2.3,-2.3,1.25)),'l'),(HIT+1.0,PIN,'o'),(7.9,PIN+V3((.10,.10,.16)),'l'),(8.5,V3((-1.85,-.80,.0)),'i'),(8.98,V3((-1.5,.15,0)),'s'),(9.55,V3((-1.35,.35,0))),(10.80,V3((-2.15,-.75,0)),'l')]
+      (HIT+.28,V3((-2.3,-2.3,1.25)),'l'),(HIT+1.0,PIN,'o'),(7.9,PIN+V3((.10,.10,.16)),'l'),(8.5,V3((-1.60,-.45,.0)),'i'),(8.98,V3((-1.85,-.75,0)),'s'),(9.50,V3((-2.42,-1.32,0))),(10.80,V3((-2.45,-1.15,0)),'l')]
 # keep the two bodies apart: measure hip distance on every frame and push Martis back smoothly where they would overlap
 def hip(h,tl,pos,t):
     p=h.arm.matrix_basis@h.fk(h.raw(tl,t))['Bip001 Pelvis'].translation*1.0; return pw(pos,t)+Matrix.Rotation(math.radians(face if h is lp else face+180),4,'Z').to_3x3()@(p*SC)
@@ -83,19 +83,19 @@ mt.bake(tlM,0,D,posM,yawM,tiltM)
 FL=.72
 def mk_sun(i,S0,bd_,yaw,lag,far,idle,goal,rs):
     S0=V3(S0); bd_=V3(bd_).normalized(); h=Hero('sun','sun%d'%i); h.root.scale=(SC,)*3; hero_mats(h,gain=1.25); s0=SL+lag
-    tl=[(0,'fight_idle',[(0,idle),(3,idle+3)],0,True),(s0,'dead',[(s0,.25),(s0+.30,.62),(s0+FL,1.0),(s0+FL+.5,1.45),(D,1.5)],.12),(rs,'verigo',[(rs,.2),(rs+3,3.2)],.46,True),(rs+.56,'run',[(rs+.56,idle),(rs+4,idle+3.44)],.26,True)]
+    tl=[(0,'fight_idle',[(0,idle),(3,idle+3)],0,True),(s0,'dead',[(s0,.25),(s0+.30,.62),(s0+FL,1.0),(s0+FL+.5,1.45),(D,1.5)],.12),(rs,'verigo',[(rs,.2),(rs+3,3.2)],.46,True),(rs+.56,'run',[(rs+.56,idle),(rs+4,idle+3.44)],.26,True),(10.05+lag,'attack1',[(10.05+lag,.0),(10.95,.36)],.30)]
     Lp=S0+bd_*(far+.5); goal=V3(goal); yr=yto(Lp,C2); yr=yaw+((yr-yaw+180)%360-180)
     def sp(t):
         if t<=s0: return S0+V3((0,2.6*(1-smooth((t-.95)/.75)),0)) if i==2 else S0
         if t>rs+.5: return Lp.lerp(goal,min(1,((t-rs-.5)/(TD2-rs-.5)))**1.25)
         x=min(1,(t-s0)/FL); y=min(1,max(0,(t-s0-FL)/.45)); return S0+bd_*(far*x+.5*(1-(1-y)**2))+V3((0,0,4*1.05*x*(1-x)))
     h.bake(tl,0,D,[(f/60,sp(f/60),'l') for f in range(-2,int(D*60)+4)],[(0,yaw),(rs,yaw),(rs+.5,yr),(D,yr)],[(0,(0,0)),(s0,(0,0)),(s0+.22,(-16,0)),(s0+FL,(0,0)),(D,(0,0))]); return h
-sn=mk_sun(1,(-5.55,-2.35,0),(-.56,.83,0),34,.00,2.1,.0,(-4.9,-1.15,0),8.86)
+sn=mk_sun(1,(-5.55,-2.35,0),(-.25,.97,0),34,.00,2.1,.0,(-4.35,-.35,0),8.86)
 sn2=mk_sun(2,(-7.0,-3.9,0),(-1,.12,0),95,.04,1.9,.7,(-5.75,-2.55,0),8.72)
-sn3=mk_sun(3,(-3.1,-1.1,0),(.30,.95,0),-20,.08,1.6,1.3,(-3.75,-.25,0),8.94)
+sn3=mk_sun(3,(-3.1,-1.1,0),(.50,.87,0),-20,.08,1.9,1.3,(-1.25,.30,0),8.94)
 # Gord glides in for the last clash (he is the third kill)
 gd=Hero('gord','gord'); gd.root.scale=(SC*1.6,)*3; hero_mats(gd,gain=1.6); gd.bscale={'Dummy002':lambda t:.001,'Dummy003':lambda t:.001}
-G0,G1=V3((4.2,.9,0)),V3((-1.15,-2.35,0)); gd.bake([(0,'fight_idle',[(0,0),(1.9,1.9)],0,True),(9.4,'run',[(9.4,0),(12,2.6)],.2,True),(10.2,'skill1',[(10.2,.1),(11.2,1.1)],.25)],0,D,[(0,G0),(9.30,G0),(10.65,G1,'o'),(D,G1)],[(0,yto(G0,C2)),(D,yto(G0,C2)-20)])
+G0,G1=V3((4.2,.9,0)),V3((-.75,-2.75,0)); gd.bake([(0,'fight_idle',[(0,0),(1.9,1.9)],0,True),(9.4,'run',[(9.4,0),(12,2.6)],.2,True),(10.2,'skill1',[(10.2,.1),(11.2,1.1)],.25)],0,D,[(0,G0),(9.30,G0),(10.65,G1,'o'),(D,G1)],[(0,yto(G0,C2)),(D,yto(G0,C2)-20)])
 # ---------------- VFX
 tp1=tips(lp,'Object003','Bip001 Prop1'); tp2=tips(lp,'Object002','Bip001 Prop2'); print('tips',tp1,tp2)
 def TL(b,t0,t1,**k): tip,base=(tp1 if b=='Bip001 Prop1' else tp2); return trail(lp,tlL,posL,yawL,b,tip,base,t0,t1,**k)

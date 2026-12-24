@@ -16,7 +16,7 @@ def pch(X,Y):
 F_=lambda g:(lambda t:float(g(t)))
 GA=pch([0,.55,.95,1.41,1.87,2.33,2.79,3.25,3.70,4.17,4.45],[4.40,5.08,5.50,6.14,6.53,6.95,7.37,7.86,8.22,8.55,8.80])
 GB=pch([15.20,15.24,15.50,15.76,16.23],[8.97,8.99,9.55,10.13,10.64]); GD=pch([16.20,16.217,16.36,16.68,17.02],[11.49,11.51,11.64,11.92,12.20])
-GC=pch([16.98,17.14,17.33,17.65,18.10],[16.33,16.60,16.94,17.22,17.50])
+GC=pch([16.98,17.33,17.65,18.10],[16.50,16.93,17.22,17.50])
 GA,GB,GC,GD=F_(GA),F_(GB),F_(GC),F_(GD)
 cache={}
 def gfr(n):
@@ -142,7 +142,7 @@ def frame(f):
         im=radial(im,.10*dec(t,15.76,.045),HB)
         return np.clip(im*(1+.5*dec(t,15.24,.05)),0,255)
     if t<18.05:   # Gord dies at the top right: start close on him, then open up to the banner and the hero
-        im=gradeg(game(GC,t)); u=sm((t-17.36)/.55); im=warp(im,1.40-.30*u+.05*dec(t,17.33,.10),c=(.86-.30*u,.02+.38*u))
+        im=gradeg(game(GC,t)); u=sm((t-17.42)/.50); im=warp(im,1.52-.42*u+.05*dec(t,17.33,.10),c=(.93-.37*u,.0+.40*u))
         im=radial(im,.05*dec(t,17.33,.05),(.85,.25))
         if t>17.86: a=sm((t-17.86)/.18); im=im*(1-a)+pose1(f)*a
         return im
