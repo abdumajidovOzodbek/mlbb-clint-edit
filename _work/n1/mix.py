@@ -24,8 +24,9 @@ for t,n,p in((3.08,'clash1',-.2),(3.83,'clash2',.2),(4.42,'clash1',.1)): put(n,T
 put('suck',T3+5.05,-9,'end'); put('hit',T3+5.07,-2); put('slam',T3+5.07,-7,rate=.9); put('wall',T3+5.53,-8,pan=.3); put('slowmo',T3+5.75,-12,'start')
 put('thunder',T3+6.38,-13,rate=.9); put('thunder',T3+7.53,-14); put('whoosh',T3+8.10,-11,rate=.95); put('suck',15.22,-8,'end',rate=.8)
 put('slam',15.24,-3); put('hit',15.27,-9); put('clash2',15.76,-9); put('swing',16.24,-13); put('clash1',16.72,-8); put('slam',16.72,-13,rate=1.2); put('whoosh',17.0,-10); put('hit',17.33,-9)
-for t in(19.18,19.41,19.64,19.87,21.0,21.13,21.33,24.62,24.78): put('glitch',t,-14)
-put('zap',20.60,-14); put('whoosh',21.82,-13); put('zap',22.40,-7); put('thunder',22.42,-5); put('whoosh',22.75,-11); put('swing',23.45,-13); put('suck',25.52,-9,'end'); put('thunder',25.55,-15,rate=.85)
+for t in(18.72,20.62,21.52): put('swing',t,-19,rate=.9)
+put('whoosh',20.285,-9)
+put('hit',22.52,-13); put('whoosh',22.55,-13,rate=.9); put('thunder',22.6,-13,rate=.85)
 # duck the song a little under the loudest effects only
 e=np.sqrt(np.convolve((sfx**2).sum(1),np.ones(2400)/2400,'same')); g=1-.26*np.clip(e/.35,0,1); g=np.convolve(g,np.ones(1200)/1200,'same'); g[:1200]=1
 x=m*g[:,None]*.86+sfx*.62; p0=int(26.3*SR); x[p0:]*=np.linspace(1,0,N-p0)[:,None]

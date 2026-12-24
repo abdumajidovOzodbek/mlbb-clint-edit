@@ -148,37 +148,22 @@ def frame(f):
         return im
     if t<22.90:
         im=pose1(f)
-        if t>22.50:                               # lightning strike, smoke wipe into pose 2
-            u=(t-22.50)/.40; c=(.47,.17); y=(yy/H-c[1])*9/16; x=xx/W-c[0]; r=np.sqrt(x*x+y*y)
-            nz=cv2.resize(NZ,(W,H)); m=np.clip((u*1.30-.12-r+nz*.10)/.16,0,1); m=(m*m*(3-2*m))[...,None]; edge=(4*m*(1-m))**1.5; b=pose2(f)
-            im=im*(1-m)+b*m+edge*np.array([255,190,90],np.float32)*.9
-        if 22.38<t<22.62 : im=bolt(im,.30,-.05,.47,.17,math.sin((t-22.38)/.24*math.pi)**.6,7); im=np.clip(im*(1+.28*dec(t,22.40,.08)),0,255)
+        if t>22.40: im=im*(1-sm((t-22.40)/.45))+pose2(f)*sm((t-22.40)/.45)      # soft dissolve into the last shot
         return im
     return pose2(f)
 NZ=sum(cv2.resize(np.random.default_rng(i).normal(0,1,(9*2**i,16*2**i)).astype(np.float32),(480,270),interpolation=cv2.INTER_CUBIC)*.45**i for i in range(4))
 def pose1(f):
-    t=f/60.; T=t-17.95; im=three('pose1',T,299); ex=1+.16*dec(t,20.60,.12)
-    im=grade3(im,ex*1.05)
-    for b,d,v in((19.18,1,False),(19.64,-1,False)):
-        if 0<=t-b<.10: u=oe((t-b)/.10); im=tiles(im,(d*(u*2))%2,v); im=direc(im,240*(1-u),90 if v else 0)
+    t=f/60.; T=t-17.95; im=grade3(three('pose1',T,299),1.05)
     # whip into the close-up (camera changes at T=2.335)
     c0=17.95+2.3375
     if c0-.13<t<c0+.15:
         u=(t-c0)/.13 if t<c0 else (t-c0)/.15; k=(1-abs(u))**1.6; im=direc(warp(im,1.04+.10*k,W/K*0+(-90 if t<c0 else 90)*k,0),620*k,0,24)
-    if 21.76<t<21.88: im=direc(im,330*math.sin((t-21.76)/.12*math.pi),0,20)
-    for b in(18.25,18.72,19.41,19.87,20.60,21.06,21.33,22.15): im=warp(im,1+.055*dec(t,b,.10),c=(.45,.45))
-    return im
+    k=0
+    for b in(18.72,20.60,21.52): x=(t-b)/.55; k+=.030*(math.sin(math.pi*x**.45) if 0<x<1 else 0)   # slow, soft push on the beat
+    return warp(im,1+k,c=(.45,.45)) if k else im
 def pose2(f):
-    t=f/60.; T=t-22.55; 
-    if t>=25.52:
-        u=min(1,(t-25.52)/1.10); im=np.full((H,W,3),255,np.float32); k=np.clip(1.5-u*2.6+(yy/H)*.9,0,1)[...,None]; return im*k*(1-sm((u-.7)/.3))
-    im=grade3(three('pose2',T,187),1.05+.16*dec(t,22.98,.12))
-    if 23.4<=t<23.68: s=(1-(t-23.4)/.28)**2; im=direc(warp(im,1+.05*s),70*s,90)
-    if 23.68<=t<24.5:
-        a=1-(t-23.68)/.82; im=split(im,9*a*a,0); g=warp(im,1+.14*a,c=(.47,.5)); im=im*(1-.28*a)+g*.28*a
-    for b in(22.98,23.21,24.10,24.62,24.95): im=warp(im,1+.045*dec(t,b,.09),c=(.47,.5))
-    if t>25.18: u=(t-25.18)/.34; im=radial(warp(im,1+.25*u*u,c=(.47,.45)),.55*u*u,(.47,.45),20); im=im*(1-u*u)+255*u*u
-    return im
+    t=f/60.; T=max(0,t-22.40); im=grade3(three('pose2',T,250),1.05)
+    return im*(1-sm((t-25.35)/1.10))     # one slow fade to black, nothing else
 if __name__=='__main__':
     if out.endswith('.jpg'):
         for f in [int(round(float(x)*60)) for x in os.environ['TS'].split(',')]: cv2.imwrite(out[:-4]+f'_{f:05d}.jpg',np.clip(frame(f),0,255).astype(np.uint8),[1,92])
