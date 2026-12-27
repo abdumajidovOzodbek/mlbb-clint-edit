@@ -37,7 +37,7 @@ for nproc,mode in((2,'gpu'),(1,'gpu'),(2,'cpu')):
     run(nproc,mode); clean()
 if missing(): print('  Missing frames:',missing()[:10],'- see the files in the log folder'); sys.exit(1)
 print('\n Step 3 of 3: building the video')
-import imageio_ffmpeg; FF=imageio_ffmpeg.get_ffmpeg_exe(); env=dict(os.environ,FF=FF,CRF=os.environ.get('CRF','18'),PRE='medium'); N,K=1612,32; os.makedirs('parts',exist_ok=True)
+import imageio_ffmpeg; FF=imageio_ffmpeg.get_ffmpeg_exe(); env=dict(os.environ,FF=FF,CRF=os.environ.get('CRF','18'),PRE='medium'); N,K=2055,40; os.makedirs('parts',exist_ok=True)
 J=[(i,i*N//K,(i+1)*N//K) for i in range(K)]; R={}; bad=0; ok=0; par=max(2,min(8,(os.cpu_count() or 4)//2)) if os.name=='nt' else 4
 while J or R:
     while J and len(R)<par:
@@ -49,6 +49,6 @@ while J or R:
 print()
 if bad: print('  A part failed.'); sys.exit(1)
 open('parts/list.txt','w').write(''.join(f"file '{i:02d}.mp4'\n" for i in range(K)))
-r=subprocess.run([FF,'-v','error','-y','-f','concat','-safe','0','-i','parts/list.txt','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-shortest','-movflags','+faststart','UNDISPUTED_edit_v2.mp4'])
-if r.returncode==0: print(f"  size {os.path.getsize('UNDISPUTED_edit_v2.mp4')/1e6:.0f} MB")
+r=subprocess.run([FF,'-v','error','-y','-f','concat','-safe','0','-i','parts/list.txt','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-shortest','-movflags','+faststart','UNDISPUTED_edit_v3.mp4'])
+if r.returncode==0: print(f"  size {os.path.getsize('UNDISPUTED_edit_v3.mp4')/1e6:.0f} MB")
 sys.exit(r.returncode)

@@ -16,11 +16,10 @@ def pch(X,Y):
 F_=lambda g:(lambda t:float(g(t)))
 GA=pch([0,.55,.95,1.41,1.87,2.33,2.79,3.25,3.70,4.17,4.45],[4.40,5.08,5.50,6.14,6.53,6.95,7.37,7.86,8.22,8.55,8.80])
 GA=F_(GA)
-# kills: real speed, one recorded frame per video frame, nothing in between. Source frame for each video frame f:
-def ksrc(f):
-    if f<973: return 567+f-914          # explosion, GODLIKE; ends before the game camera lurches (627)
-    if f<1020: return 689+f-973         # DOUBLE KILL
-    n=996+f-1020; return n if n<1013 else n+2   # Gord, TRIPLE KILL; the two frames where the game froze are left out
+# gameplay is never cut and always real speed: one recorded frame per video frame.
+# opening: recorded frames 248..511, then the 3D fight, then the recording goes on from 504 to 1108 in one piece
+SH=443                    # the song (and the ending) got 16 beats = 443 frames longer for that
+def gsrc(f): return 248+f if f<264 else 504+f-915
 cache={}
 def gfr(n):
     if n not in cache:
@@ -114,12 +113,7 @@ HB=(.56,.56)
 def frame(f):
     t=f/60.
     if t<4.395:                                   # 1 gameplay
-        im=gradeg(game(GA,t)); p=0
-        for b,a in((.95,.05),(1.87,.10),(2.79,.07),(3.25,.06),(3.70,.09),(4.17,.05)): p=max(p,a*dec(t,b,.10))
-        z=1.0+.05*sm(t/4.3)+p; sh=0
-        for b,a in((1.87,16),(3.70,12)): sh+=a*dec(t,b,.06)
-        im=warp(im,z,sh*math.sin(f*2.7),sh*math.cos(f*3.3),c=HB)
-        for b,a in((1.87,.10),(3.70,.08)): im=radial(im,a*dec(t,b,.045),HB)
+        im=gradeg(gfr(gsrc(f)).astype(np.float32)); im=warp(im,1.0+.06*sm(t/4.3),c=HB)
         if t<.35: im=radial(im,.35*(1-oe(t/.35)),HB)*(.55+.45*oe(t/.30,2))
         u=(t-4.27)/.115
         if u>0: u=min(1,u); im=radial(warp(im,1-.42*u*u,c=HB),.55*u,HB,20)*(1+.35*u)
@@ -135,16 +129,11 @@ def frame(f):
             if 0<=T-b<.30: im=split(im,16*dec(T,b,.09),20)
         if t>15.19: im=direc(im,260,70)*1.25
         return im
-    if f<1077:                                    # 3 kills: explosion + GODLIKE | DOUBLE | TRIPLE, clean cuts, no shake, no blur
-        im=gradeg(gfr(ksrc(f)).astype(np.float32))
-        if f<973:
-            u=oe((t-15.2333)/.32,3.2); z=1.02+1.0*(1-u)+.02*sm((t-15.3)/.9); im=warp(im,z,c=(.56,.54))
-            if u<1: im=radial(im,.30*(1-oe((t-15.2333)/.22)),HB,18)
-            return np.clip(im*(1+.4*dec(t,15.2333,.05)),0,255)
-        if f<1020: return warp(im,1.05+.05*sm((t-16.2)/.85),c=(.54,.44))
-        u=sm((t-17.40)/.55); im=warp(im,1.42-.36*u,c=(.92-.38*u,.0+.42*u))
-        return im
-    return pose1(f) if f<1344 else pose2(f)      # clean cut into the last shot
+    if f<1077+SH:                                 # 2nd gameplay part, one shot from the blast to TRIPLE KILL
+        im=gradeg(gfr(gsrc(f)).astype(np.float32)); u=oe((t-15.2333)/.32,3.2); z=1.03+1.0*(1-u)+.13*sm((t-17.5)/4)-.06*sm((t-21.8)/1.6)+.10*sm((t-23.6)/2.2); im=warp(im,z,c=(.52,.48))
+        if u<1: im=radial(im,.30*(1-oe((t-15.2333)/.22)),HB,18)
+        return np.clip(im*(1+.4*dec(t,15.2333,.05)),0,255)
+    return pose1(f-SH) if f<1344+SH else pose2(f-SH)      # clean cut into the last shot
 NZ=sum(cv2.resize(np.random.default_rng(i).normal(0,1,(9*2**i,16*2**i)).astype(np.float32),(480,270),interpolation=cv2.INTER_CUBIC)*.45**i for i in range(4))
 def pose1(f):
     t=f/60.; T=t-17.95; im=grade3(three('end1',T,298),1.05)
