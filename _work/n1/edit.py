@@ -15,9 +15,12 @@ def pch(X,Y):
     return f
 F_=lambda g:(lambda t:float(g(t)))
 GA=pch([0,.55,.95,1.41,1.87,2.33,2.79,3.25,3.70,4.17,4.45],[4.40,5.08,5.50,6.14,6.53,6.95,7.37,7.86,8.22,8.55,8.80])
-GB=pch([15.20,15.24,15.50,15.76,16.23],[8.97,8.99,9.55,10.13,10.64]); GD=pch([16.20,16.217,16.36,16.68,17.02],[11.49,11.51,11.64,11.92,12.20])
-GC=pch([16.98,17.33,17.65,18.10],[16.50,16.93,17.22,17.50])
-GA,GB,GC,GD=F_(GA),F_(GB),F_(GC),F_(GD)
+GA=F_(GA)
+# kills: real speed, one recorded frame per video frame, nothing in between. Source frame for each video frame f:
+def ksrc(f):
+    if f<973: return 567+f-914          # explosion, GODLIKE; ends before the game camera lurches (627)
+    if f<1020: return 689+f-973         # DOUBLE KILL
+    n=996+f-1020; return n if n<1013 else n+2   # Gord, TRIPLE KILL; the two frames where the game froze are left out
 cache={}
 def gfr(n):
     if n not in cache:
@@ -132,35 +135,20 @@ def frame(f):
             if 0<=T-b<.30: im=split(im,16*dec(T,b,.09),20)
         if t>15.19: im=direc(im,260,70)*1.25
         return im
-    if t<16.995:                                  # 3 kills: explosion + GODLIKE | DOUBLE | TRIPLE, one clean cut between each
-        two=t>=16.212; im=gradeg(game(GD if two else GB,t)); p=0
-        z=1.06+.05*sm((t-16.2)/.8) if two else 1+1.9*(1-oe((t-15.24)/.32,3.2))
-        for b,a in((15.76,.09),(16.217,.10)): p=max(p,a*dec(t,b,.10))
-        sh=20*dec(t,15.24,.08)+8*dec(t,15.76,.06)+8*dec(t,16.217,.06)
-        im=warp(im,z*(1+p),sh*math.sin(f*2.7),sh*math.cos(f*3.3),c=HB if z<1.2 else (.57,.52))
-        if not two: im=radial(im,.40*(1-oe((t-15.24)/.30)),HB,18)
-        im=radial(im,.10*dec(t,15.76,.045),HB)
-        return np.clip(im*(1+.5*dec(t,15.24,.05)),0,255)
-    if t<18.05:   # Gord dies at the top right: start close on him, then open up to the banner and the hero
-        im=gradeg(game(GC,t)); u=sm((t-17.42)/.50); im=warp(im,1.52-.42*u+.05*dec(t,17.33,.10),c=(.93-.37*u,.0+.40*u))
-        im=radial(im,.05*dec(t,17.33,.05),(.85,.25))
-        if t>17.86: a=sm((t-17.86)/.18); im=im*(1-a)+pose1(f)*a
+    if f<1077:                                    # 3 kills: explosion + GODLIKE | DOUBLE | TRIPLE, clean cuts, no shake, no blur
+        im=gradeg(gfr(ksrc(f)).astype(np.float32))
+        if f<973:
+            u=oe((t-15.2333)/.32,3.2); z=1.02+1.0*(1-u)+.02*sm((t-15.3)/.9); im=warp(im,z,c=(.56,.54))
+            if u<1: im=radial(im,.30*(1-oe((t-15.2333)/.22)),HB,18)
+            return np.clip(im*(1+.4*dec(t,15.2333,.05)),0,255)
+        if f<1020: return warp(im,1.05+.05*sm((t-16.2)/.85),c=(.54,.44))
+        u=sm((t-17.40)/.55); im=warp(im,1.42-.36*u,c=(.92-.38*u,.0+.42*u))
         return im
-    if t<22.90:
-        im=pose1(f)
-        if t>22.40: im=im*(1-sm((t-22.40)/.45))+pose2(f)*sm((t-22.40)/.45)      # soft dissolve into the last shot
-        return im
-    return pose2(f)
+    return pose1(f) if f<1344 else pose2(f)      # clean cut into the last shot
 NZ=sum(cv2.resize(np.random.default_rng(i).normal(0,1,(9*2**i,16*2**i)).astype(np.float32),(480,270),interpolation=cv2.INTER_CUBIC)*.45**i for i in range(4))
 def pose1(f):
     t=f/60.; T=t-17.95; im=grade3(three('pose1',T,298),1.05)
-    # whip into the close-up (camera changes at T=2.335)
-    c0=17.95+2.3375
-    if c0-.13<t<c0+.15:
-        u=(t-c0)/.13 if t<c0 else (t-c0)/.15; k=(1-abs(u))**1.6; im=direc(warp(im,1.04+.10*k,W/K*0+(-90 if t<c0 else 90)*k,0),620*k,0,24)
-    k=0
-    for b in(18.72,20.60,21.52): x=(t-b)/.55; k+=.030*(math.sin(math.pi*x**.45) if 0<x<1 else 0)   # slow, soft push on the beat
-    return warp(im,1+k,c=(.45,.45)) if k else im
+    return im                             # the camera change inside is a clean cut
 def pose2(f):
     t=f/60.; T=max(0,t-22.40); im=grade3(three('pose2',T,249),1.05)
     return im*(1-sm((t-25.35)/1.10))     # one slow fade to black, nothing else

@@ -14,8 +14,8 @@ if errorlevel 1 goto bad
 tools\venv\Scripts\python.exe b\go.py
 if errorlevel 1 goto bad
 echo.
-echo  FINISHED. Your video is UNDISPUTED_edit.mp4 in this folder.
-explorer /select,"%CD%\UNDISPUTED_edit.mp4"
+echo  FINISHED. Your video is UNDISPUTED_edit_v2.mp4 in this folder.
+explorer /select,"%CD%\UNDISPUTED_edit_v2.mp4"
 pause
 exit /b 0
 :bad

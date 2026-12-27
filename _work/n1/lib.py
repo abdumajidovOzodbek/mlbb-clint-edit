@@ -96,7 +96,8 @@ class Hero:
             x=t if c is tl[i] else t
             m=c[2]; sec=float(np.interp(x,[p[0] for p in m],[p[1] for p in m]))
             if len(c)>4 and c[4]: sec=sec%s.dur(c[1])
-            return s.sample(c[1],sec)
+            Q=s.sample(c[1],sec)
+            return s.swap_props(Q) if c[1] in getattr(s,'swap',()) else Q
         P=one(tl[i])
         if i>0 and tl[i][3]>0 and t<tl[i][0]+tl[i][3]:
             a=smooth((t-tl[i][0])/tl[i][3]); Q=s.raw(tl[:i],t) 
@@ -120,7 +121,47 @@ class Hero:
             M=s.fk(P)
             for w,(h,o) in s.weapoff.items():
                 l,q,sc=(s.arm.data.bones[w].matrix_local.inverted()@M[h]@o).decompose(); P[w]=(l,q,sc)
+        if getattr(s,'flat',None):   # dropped weapons lie flat on the floor next to the hand
+            M=s.fk(P); B=s.arm.matrix_basis
+            for w,(c,mj,mn,th) in s.flat.items():
+                W=B@M[w]; R=W.to_3x3(); u=(R@mj).normalized(); h=Vector((u.x,u.y,0)); h=h.normalized() if h.length>.05 else Vector((1,0,0)); q1=u.rotation_difference(h); n=q1@(R@mn).normalized()
+                z=Vector((0,0,1 if n.z>=0 else -1)); n=(n-h*n.dot(h)).normalized(); ang=math.atan2(n.cross(z).dot(h),n.dot(z)); Q=(Quaternion(h,ang)@q1).to_matrix().to_4x4()
+                p=W@c; N=Matrix.Translation(Vector((p.x,p.y,th)))@Q@Matrix.Translation(-p)@W; bb=s.arm.data.bones[w]
+                P[w]=(bb.matrix_local.inverted()@B.inverted()@N).decompose()
+        if getattr(s,'tips',None):   # a sword in the hand never goes into the floor: turn it in the grip until its tip is above
+            M=s.fk(P); B=s.arm.matrix_basis
+            for w,E in s.tips.items():
+                W=B@M[w]; g=min(((B@M[f'Bip001 {q} Hand']).translation for q in 'RL'),key=lambda v:(v-W.translation).length); e=min((W@x for x in E),key=lambda v:v.z); r=(e-g).length; lo=getattr(s,'tiplow',.09)
+                if e.z>=lo or r<.2: continue
+                d=e-g; h=Vector((d.x,d.y,0)); h=h.normalized() if h.length>1e-3 else Vector((1,0,0)); a0=math.asin(max(-1,min(1,d.z/r))); a1=math.asin(max(-1,min(1,(lo-g.z)/r))); ax=h.cross(Vector((0,0,1)))
+                N=Matrix.Translation(g)@Quaternion(ax,a1-a0).to_matrix().to_4x4()@Matrix.Translation(-g)@W; bb=s.arm.data.bones[w]; L=B.inverted()@N
+                if bb.parent: L=bb.parent.matrix_local@M[bb.parent.name].inverted()@L
+                P[w]=(bb.matrix_local.inverted()@L).decompose()
         return P
+    def set_swap(s,acts,oa,ob,a='Bip001 Prop1',b='Bip001 Prop2'):
+        """the two swords look the same: let them change places (hands) in these actions. T = rigid move from sword a's mesh to sword b's"""
+        A,B=[np.array([(s.arm.matrix_world.inverted()@o.matrix_world@v.co)[:] for v in o.data.vertices]) for o in(oa,ob)]; ca,cb=A.mean(0),B.mean(0); u,_,vt=np.linalg.svd((A-ca).T@(B-cb)); R=vt.T@np.diag([1,1,np.sign(np.linalg.det(vt.T@u.T))])@u.T
+        T=np.eye(4); T[:3,:3]=R; T[:3,3]=cb-R@ca; print('T swap fit error',float(np.abs((A-ca)@R.T+cb-B).max())); s.swap=acts; s.swT=(a,b,Matrix(T.tolist()))
+    def swap_props(s,P):
+        a,b,T=s.swT; bl=s.arm.data.bones; M=s.fk(P); P=dict(P)
+        for w,o,X in((a,b,T),(b,a,T.inverted())):
+            N=M[o]@bl[o].matrix_local.inverted()@X@bl[w].matrix_local; q=bl[w]; L=N if not q.parent else q.parent.matrix_local@M[q.parent.name].inverted()@N; P[w]=(q.matrix_local.inverted()@L).decompose()
+        return P
+    def lay_weapons(s,act,sec,names=None):
+        """main axes of every weapon (as it looks in this pose) in the space of the bone that carries it"""
+        s.flat={}; P=s.raw([(0,act,[(0,sec)],0)],0); M=s.fk(P); bl=s.arm.data.bones
+        for w in names or s.weapoff:
+            kids={w}|{b.name for b in bl[w].children_recursive}; V=[]; iw=M[w].inverted()
+            for o in s.mesh:
+                X=s.arm.matrix_world.inverted()@o.matrix_world; nm={g.index:g.name for g in o.vertex_groups}; T={n:iw@M[n]@bl[n].matrix_local.inverted()@X for n in kids}
+                for v in o.data.vertices:
+                    g=[(nm[k.group],k.weight) for k in v.groups if k.weight>.001]
+                    if g and sum(x for n,x in g if n in kids)>.5*sum(x for _,x in g):
+                        g=[(n,x) for n,x in g if n in kids]; q=sum(x for _,x in g); V.append(sum(((T[n]@v.co)*(x/q) for n,x in g),Vector((0,0,0)))[:])
+            if len(V)<20: print('T no weapon',s.tag,w); continue
+            A=np.array(V); c=(A.max(0)+A.min(0))/2; _,_,vt=np.linalg.svd(A-A.mean(0),full_matrices=False); R=np.array((s.arm.matrix_basis@M[w]).to_3x3()); k=np.linalg.norm(R@vt[2]); th=float(np.abs((A-c)@vt[2]).max()*k)
+            q=(A-c)@vt[0]; s.ends=getattr(s,'ends',{}); s.ends[w]=[Vector(c+vt[0]*x) for x in(q.min(),q.max())]
+            s.flat[w]=(Vector(c),Vector(vt[0]),Vector(vt[2]),th*.75+.01); print('T weapon',s.tag,w,len(V),'length',round(float(np.ptp(A@vt[0]))*k,2),'half thick',round(th,2))
     def bake(s,tl,T0,T1,pos,yaw,tilt=None,step=1):
         """pos: keys of Vector, yaw keys degrees, tilt keys (x,y) deg"""
         fr=list(range(int(T0*FPS)-2,int(T1*FPS)+4,step)); n=len(fr); s.fr=fr

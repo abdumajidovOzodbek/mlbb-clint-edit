@@ -19,7 +19,7 @@ for a in sys.argv[6:]:
         if not gpu(): print('no graphics card found'); sys.exit(3)
         s.cycles.device='GPU'
     else: s.cycles.device='CPU'
-    s.render.resolution_x=w; s.render.resolution_y=h; s.cycles.samples=4; s.cycles.use_denoising=True; s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGB'; s.render.image_settings.compression=20; os.makedirs(f'fx/{sc}',exist_ok=True)
+    s.render.resolution_x=w; s.render.resolution_y=h; s.cycles.samples=int(os.environ.get('SPP') or (4 if sc=='fight' else 16 if mode=='gpu' else 6)); s.cycles.use_denoising=True; s.cycles.denoising_prefilter='FAST' if sc=='fight' else 'ACCURATE'; s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGB'; s.render.image_settings.compression=20; os.makedirs(f'fx/{sc}',exist_ok=True)
     for f in F:
         p=os.path.abspath(f'fx/{sc}/{f:05d}.png')
         if os.path.exists(p): continue

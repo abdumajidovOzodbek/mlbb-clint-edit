@@ -2,7 +2,7 @@
 import os,sys,time,subprocess,glob
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT)
 W,H=[int(x) for x in os.environ.get('RES','2560x1440').split('x')]; RW,RH=[int(x) for x in os.environ.get('RRES','1600x900').split('x')]
-SC=[('fight',652),('pose1',299),('pose2',250)]
+SC=[('fight',652),('end1',299),('end2',250)]
 if os.environ.get('LIMIT'): SC=[(n,int(os.environ['LIMIT'])) for n,_ in SC]
 TOTAL=sum(n for _,n in SC); PY=sys.executable
 if os.name=='nt':
@@ -49,6 +49,6 @@ while J or R:
 print()
 if bad: print('  A part failed.'); sys.exit(1)
 open('parts/list.txt','w').write(''.join(f"file '{i:02d}.mp4'\n" for i in range(K)))
-r=subprocess.run([FF,'-v','error','-y','-f','concat','-safe','0','-i','parts/list.txt','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-shortest','-movflags','+faststart','UNDISPUTED_edit.mp4'])
-if r.returncode==0: print(f"  size {os.path.getsize('UNDISPUTED_edit.mp4')/1e6:.0f} MB")
+r=subprocess.run([FF,'-v','error','-y','-f','concat','-safe','0','-i','parts/list.txt','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-shortest','-movflags','+faststart','UNDISPUTED_edit_v2.mp4'])
+if r.returncode==0: print(f"  size {os.path.getsize('UNDISPUTED_edit_v2.mp4')/1e6:.0f} MB")
 sys.exit(r.returncode)
