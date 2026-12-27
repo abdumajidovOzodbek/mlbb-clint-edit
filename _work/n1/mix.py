@@ -3,8 +3,8 @@ sys.path.insert(0,'/tmp/claude-0/s/865274369941/scratchpad/n1/b'); from warp imp
 R='/tmp/claude-0/s/865274369941/scratchpad/n1/'; SR=48000
 def ld(p): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',p,'-f','f32le','-ac','2','-ar',str(SR),'-'],capture_output=True).stdout,np.float32).reshape(-1,2).copy()
 SH=443/60; L=26.87+SH; N=int(L*SR); m=np.zeros((N,2)); s=ld(R+'ref.wav')
-# song 16 beats longer: play to a beat near 17.2 s, then go on from the same beat 4 bars earlier (short crossfade just before the beat)
-BT=.4612; J=int((.192+37*BT-.014)*SR); K=int(round(16*BT*SR)); X=int(.016*SR); f=np.linspace(0,1,X)[:,None]; a=s[:J+X].copy(); a[J:]=a[J:]*np.sqrt(1-f)+s[J-K:J-K+X]*np.sqrt(f); s=np.concatenate([a,s[J-K+X:]])[:N]; m[:len(s)]+=s
+# song 16 beats longer: the drop plays on under the kills, then again from its start at the cut to the ending (98 % alike there)
+J=int(25.322*SR); K=int(round(7.380*SR)); X=int(.016*SR); f=np.linspace(0,1,X)[:,None]; a=s[:J+X].copy(); a[J:]=a[J:]*np.sqrt(1-f)+s[J-K:J-K+X]*np.sqrt(f); s=np.concatenate([a,s[J-K+X:]])[:N]; m[:len(s)]+=s
 rms=np.sqrt((s**2).mean()); print('song rms',round(20*np.log10(rms),1),'peak',np.abs(s).max())
 S={}
 def pk(a):   # moment of the loudest attack
